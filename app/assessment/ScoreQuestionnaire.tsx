@@ -375,10 +375,6 @@ export default function ScoreQuestionnaire() {
     pulse: false,
   });
 
-  const [showMeasureErrors, setShowMeasureErrors] = useState(false);
-
-
-
   const measureErrors = validateMeasures(measures);
 
   const heightInCm = Number(measures.height);
@@ -419,9 +415,7 @@ export default function ScoreQuestionnaire() {
 
   function visibleError(field: MeasureField): string | undefined {
 
-    return showMeasureErrors || touchedMeasures[field]
-      ? measureErrors[field]
-      : undefined;
+    return touchedMeasures[field] ? measureErrors[field] : undefined;
 
   }
 
@@ -430,8 +424,6 @@ export default function ScoreQuestionnaire() {
   function updateMeasure(field: MeasureField, value: string) {
 
     setMeasures((current) => ({ ...current, [field]: value }));
-
-    setScore(null);
 
     // One blood-pressure reading is never enough — require its pair.
     if (field === "systolic" || field === "diastolic") {
@@ -468,23 +460,7 @@ export default function ScoreQuestionnaire() {
 
   function calculateScore() {
 
-    setShowMeasureErrors(true);
-
-    const firstInvalidField = (
-      Object.keys(measureErrors) as MeasureField[]
-    ).find((field) => measureErrors[field]);
-
-    if (firstInvalidField) {
-
-      const input = document.getElementById(`measure-${firstInvalidField}`);
-
-      input?.scrollIntoView({ behavior: "smooth", block: "center" });
-      input?.focus({ preventScroll: true });
-
-      return;
-
-    }
-
+    // Measurements are optional; the score only uses the 21 answers.
     setScore(answers.reduce((sum, value) => sum + value, 0));
 
     requestAnimationFrame(() =>
@@ -523,7 +499,7 @@ export default function ScoreQuestionnaire() {
 
             <p className="mt-6 max-w-2xl text-base leading-7 text-white/85 sm:text-lg sm:leading-8">
 
-              Answer the 21 lifestyle statements first, then enter your height and weight to calculate your BMI, add both blood-pressure readings and record your pulse rate. The result is a simple self-reflection score, not a clinical assessment.
+              Answer the 21 lifestyle statements and calculate your score straight away. Measurements are optional — afterwards you can add your height and weight to see your BMI, plus both blood-pressure readings and your pulse rate. The result is a simple self-reflection score, not a clinical assessment.
 
             </p>
 
@@ -657,6 +633,150 @@ export default function ScoreQuestionnaire() {
 
 
 
+            <div className="mt-9 flex flex-col gap-4 border-t border-[var(--sutra-border-strong)] pt-7 sm:flex-row sm:items-center sm:justify-between">
+
+              <p className="max-w-xl text-sm leading-6 text-[var(--sutra-muted)]">You can change any answer and recalculate your result at any time.</p>
+
+              <button
+
+                type="button"
+
+                onClick={calculateScore}
+
+                className="inline-flex min-h-12 w-full items-center justify-center bg-[var(--sutra-teal)] px-7 py-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sutra-teal)] focus-visible:ring-offset-2 sm:w-auto"
+
+              >
+
+                Calculate my score <span aria-hidden="true" className="ml-3">→</span>
+
+              </button>
+
+            </div>
+
+
+
+            {score !== null && (
+
+              <div id="score-result" role="status" aria-live="polite" className="mt-8 border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] p-5 sm:p-8 scroll-mt-28">
+
+                <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(180px,240px)] sm:items-center sm:gap-8">
+
+                  <div>
+
+                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Your result</p>
+
+                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl leading-tight text-[var(--sutra-ink)] sm:text-4xl">Your assessment results</h2>
+
+
+
+                  </div>
+
+                  <div className="flex items-baseline gap-2 border-t border-[var(--sutra-border-strong)] pt-5 sm:justify-end sm:border-l sm:border-t-0 sm:pl-7 sm:pt-0">
+
+                    <strong className="font-[var(--font-serif)] text-7xl font-medium leading-none tracking-[-0.05em] text-[var(--sutra-teal)] sm:text-8xl">{score}</strong>
+
+                    <span className="text-xl text-[var(--sutra-muted)] sm:text-2xl">/ 21</span>
+
+                  </div>
+
+                </div>
+
+                <div className="mt-6 grid gap-5 border-t border-[var(--sutra-border-strong)] pt-5 sm:grid-cols-3">
+
+                  <div>
+
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Your BMI</p>
+
+                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">{bmi?.toFixed(2) ?? "—"}</p>
+
+                    {bmiCategory && (
+                      <div className="mt-2">
+                        <CategoryBadge category={bmiCategory} />
+                      </div>
+                    )}
+
+                  </div>
+
+                  <div>
+
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Blood pressure</p>
+
+                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">
+                      {measures.systolic.trim() !== "" && measures.diastolic.trim() !== "" ? (
+                        <>{measures.systolic}/{measures.diastolic} <span className="text-base text-[var(--sutra-muted)]">mmHg</span></>
+                      ) : "—"}
+                    </p>
+
+                    {bpCategory && (
+                      <div className="mt-2">
+                        <CategoryBadge category={bpCategory} />
+                      </div>
+                    )}
+
+                  </div>
+
+                  <div>
+
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Pulse rate</p>
+
+                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">
+                      {measures.pulse.trim() !== "" ? (
+                        <>{measures.pulse} <span className="text-base text-[var(--sutra-muted)]">BPM</span></>
+                      ) : "—"}
+                    </p>
+
+                    {pulseCategory && (
+                      <div className="mt-2">
+                        <CategoryBadge category={pulseCategory} />
+                      </div>
+                    )}
+
+                  </div>
+
+                </div>
+
+                <p className="mt-4 text-sm leading-6 text-[var(--sutra-muted)]">
+                  Measurements are optional. <a href="#health-snapshot" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Add your measurements below</a> to fill in BMI, blood pressure and pulse rate — your score will not change.
+                </p>
+
+                <div className="mt-6 flex flex-col gap-3 border-t border-[var(--sutra-border-strong)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+
+                  <p className="max-w-xl text-sm leading-6 text-[var(--sutra-muted)]">
+
+                    Use the result as a prompt for discussion, not as a measure of disease risk or treatment need. If you want personal guidance, discuss your responses with an appropriate healthcare professional.
+
+                  </p>
+
+                  <Link href="/book-appointment" className="inline-flex min-h-11 shrink-0 items-center justify-center bg-[var(--sutra-teal)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)]">
+
+                    Book a consultation <span aria-hidden="true" className="ml-3">→</span>
+
+                  </Link>
+
+                </div>
+
+              </div>
+
+            )}
+
+            <div className="mt-8 border-l-2 border-[var(--sutra-sand)] pl-4">
+
+              <p className="text-sm leading-6 text-[var(--sutra-muted)]">
+
+                This questionnaire is for reflection only. It is not a diagnosis, clinical risk score or substitute for professional medical advice. Do not start, stop or change prescribed treatment based on this result.
+
+              </p>
+
+            </div>
+
+            <nav aria-label="Related information" className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm">
+
+              <Link href="/resources/articles" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Read Our Articles</Link>
+
+              <Link href="/services" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Explore services</Link>
+
+            </nav>
+
           </div>
 
         </Container>
@@ -675,13 +795,13 @@ export default function ScoreQuestionnaire() {
 
               <h2 className="mt-3 font-[var(--font-serif)] text-4xl font-medium leading-tight tracking-[-0.03em] sm:text-6xl">
 
-                Record your measurements
+                Record your measurements (optional)
 
               </h2>
 
               <p className="mt-4 text-base leading-7 text-[var(--sutra-muted)]">
 
-                Enter your height and weight to calculate your BMI, add both blood-pressure readings, and record your pulse rate. These values stay in your browser; nothing is submitted to a server.
+                Your score is already calculated — these details are for context only. Enter your height and weight to calculate your BMI, add both blood-pressure readings, and record your pulse rate. These values stay in your browser; nothing is submitted to a server.
 
               </p>
 
@@ -689,14 +809,7 @@ export default function ScoreQuestionnaire() {
 
 
 
-            <form
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                calculateScore();
-              }}
-              className="mt-10 space-y-10"
-            >
+            <div className="mt-10 space-y-10">
 
               <fieldset>
 
@@ -899,139 +1012,7 @@ export default function ScoreQuestionnaire() {
 
               </fieldset>
 
-            </form>
-
-            <div className="mt-9 flex flex-col gap-4 border-t border-[var(--sutra-border-strong)] pt-7 sm:flex-row sm:items-center sm:justify-between">
-
-              <p className="max-w-xl text-sm leading-6 text-[var(--sutra-muted)]">You can change any measurement or answer before calculating your result.</p>
-
-              <button
-
-                type="button"
-
-                onClick={calculateScore}
-
-                className="inline-flex min-h-12 w-full items-center justify-center bg-[var(--sutra-teal)] px-7 py-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sutra-teal)] focus-visible:ring-offset-2 sm:w-auto"
-
-              >
-
-                Calculate my score <span aria-hidden="true" className="ml-3">→</span>
-
-              </button>
-
             </div>
-
-
-
-            {score !== null && (
-
-              <div id="score-result" role="status" aria-live="polite" className="mt-8 border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] p-5 sm:p-8 scroll-mt-28">
-
-                <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(180px,240px)] sm:items-center sm:gap-8">
-
-                  <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Your result</p>
-
-                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl leading-tight text-[var(--sutra-ink)] sm:text-4xl">Your assessment results</h2>
-
-
-
-                  </div>
-
-                  <div className="flex items-baseline gap-2 border-t border-[var(--sutra-border-strong)] pt-5 sm:justify-end sm:border-l sm:border-t-0 sm:pl-7 sm:pt-0">
-
-                    <strong className="font-[var(--font-serif)] text-7xl font-medium leading-none tracking-[-0.05em] text-[var(--sutra-teal)] sm:text-8xl">{score}</strong>
-
-                    <span className="text-xl text-[var(--sutra-muted)] sm:text-2xl">/ 21</span>
-
-                  </div>
-
-                </div>
-
-                <div className="mt-6 grid gap-5 border-t border-[var(--sutra-border-strong)] pt-5 sm:grid-cols-3">
-
-                  <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Your BMI</p>
-
-                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">{bmi?.toFixed(2) ?? "—"}</p>
-
-                    {bmiCategory && (
-                      <div className="mt-2">
-                        <CategoryBadge category={bmiCategory} />
-                      </div>
-                    )}
-
-                  </div>
-
-                  <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Blood pressure</p>
-
-                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">{measures.systolic}/{measures.diastolic} <span className="text-base text-[var(--sutra-muted)]">mmHg</span></p>
-
-                    {bpCategory && (
-                      <div className="mt-2">
-                        <CategoryBadge category={bpCategory} />
-                      </div>
-                    )}
-
-                  </div>
-
-                  <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Pulse rate</p>
-
-                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">{measures.pulse} <span className="text-base text-[var(--sutra-muted)]">BPM</span></p>
-
-                    {pulseCategory && (
-                      <div className="mt-2">
-                        <CategoryBadge category={pulseCategory} />
-                      </div>
-                    )}
-
-                  </div>
-
-                </div>
-
-                <div className="mt-6 flex flex-col gap-3 border-t border-[var(--sutra-border-strong)] pt-5 sm:flex-row sm:items-center sm:justify-between">
-
-                  <p className="max-w-xl text-sm leading-6 text-[var(--sutra-muted)]">
-
-                    Use the result as a prompt for discussion, not as a measure of disease risk or treatment need. If you want personal guidance, discuss your responses with an appropriate healthcare professional.
-
-                  </p>
-
-                  <Link href="/book-appointment" className="inline-flex min-h-11 shrink-0 items-center justify-center bg-[var(--sutra-teal)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)]">
-
-                    Book a consultation <span aria-hidden="true" className="ml-3">→</span>
-
-                  </Link>
-
-                </div>
-
-              </div>
-
-            )}
-
-            <div className="mt-8 border-l-2 border-[var(--sutra-sand)] pl-4">
-
-              <p className="text-sm leading-6 text-[var(--sutra-muted)]">
-
-                This questionnaire is for reflection only. It is not a diagnosis, clinical risk score or substitute for professional medical advice. Do not start, stop or change prescribed treatment based on this result.
-
-              </p>
-
-            </div>
-
-            <nav aria-label="Related information" className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm">
-
-              <Link href="/resources/articles" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Read Our Articles</Link>
-
-              <Link href="/services" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Explore services</Link>
-
-            </nav>
 
           </div>
 
