@@ -237,11 +237,6 @@ function getBmiCategory(value: number): CategoryStyle {
 
 const bpCategories = {
 
-  low: {
-    label: "Low",
-    className: "border-blue-300 bg-blue-50 text-blue-800",
-  },
-
   normal: {
     label: "Normal",
     className: "border-green-300 bg-green-50 text-green-800",
@@ -253,17 +248,22 @@ const bpCategories = {
   },
 
   stage1: {
-    label: "Stage 1 High BP",
+    label: "Stage 1 Hypertension",
     className: "border-orange-300 bg-orange-50 text-orange-800",
   },
 
   stage2: {
-    label: "Stage 2 High BP",
+    label: "Stage 2 Hypertension",
     className: "border-red-300 bg-red-50 text-red-800",
   },
 
-  crisis: {
-    label: "Hypertensive Crisis",
+  severe: {
+    label: "Severe Hypertension",
+    className: "border-red-500 bg-red-100 text-red-900",
+  },
+
+  emergency: {
+    label: "Hypertensive Emergency",
     className: "border-red-700 bg-red-100 text-red-900",
   },
 
@@ -276,10 +276,11 @@ function getBloodPressureCategory(
   diastolic: number,
 ): CategoryStyle {
 
-  // Check the most severe range first so mixed readings
-  // are classified by the higher category.
+  // Supplied table, highest severity first.
+  // "Severe" and "Emergency" share the same >180 and/or >120 thresholds,
+  // so the more urgent label is shown for those readings.
   if (systolic > 180 || diastolic > 120) {
-    return bpCategories.crisis;
+    return bpCategories.emergency;
   }
 
   if (systolic >= 140 || diastolic >= 90) {
@@ -295,10 +296,6 @@ function getBloodPressureCategory(
 
   if (systolic >= 120 && systolic <= 129 && diastolic < 80) {
     return bpCategories.elevated;
-  }
-
-  if (systolic < 90 || diastolic < 60) {
-    return bpCategories.low;
   }
 
   return bpCategories.normal;
@@ -526,11 +523,11 @@ export default function ScoreQuestionnaire() {
 
             <p className="mt-6 max-w-2xl text-base leading-7 text-white/85 sm:text-lg sm:leading-8">
 
-              Start with your height, weight and blood pressure, then review the statements against your usual routine. The result is a simple self-reflection score, not a clinical assessment.
+              Answer the 21 lifestyle statements first, then enter your height and weight to calculate your BMI, add both blood-pressure readings and record your pulse rate. The result is a simple self-reflection score, not a clinical assessment.
 
             </p>
 
-            <a href="#health-snapshot" className="mt-8 inline-flex min-h-12 items-center bg-[#F7F5EF] px-6 text-sm font-semibold text-[#17413D] transition-colors hover:bg-white">
+            <a href="#questions" className="mt-8 inline-flex min-h-12 items-center bg-[#F7F5EF] px-6 text-sm font-semibold text-[#17413D] transition-colors hover:bg-white">
 
               Start the assessment <span aria-hidden="true" className="ml-3">↓</span>
 
@@ -544,6 +541,128 @@ export default function ScoreQuestionnaire() {
 
 
 
+      <section id="questions" className="scroll-mt-24 bg-[var(--sutra-porcelain)]">
+
+        <Container>
+
+          <div className="mx-auto max-w-5xl py-12 sm:py-16 lg:py-20">
+
+            <div className="grid gap-6 border-b border-[var(--sutra-border-strong)] pb-8 sm:grid-cols-[minmax(0,1fr)_130px] sm:items-end sm:gap-10">
+
+              <div className="max-w-3xl">
+
+                <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 1 · Lifestyle questions</p>
+
+                <h2 className="mt-3 font-[var(--font-serif)] text-4xl font-medium leading-tight tracking-[-0.03em] sm:text-6xl">
+
+                  Review your usual routine
+
+                </h2>
+
+                <p className="mt-4 text-base leading-7 text-[var(--sutra-muted)]">
+
+                  Choose Yes or No based on what is typical for you rather than an unusual day. The first seven statements use the questionnaire’s reverse-scoring rule, so answer each statement as written.
+
+                </p>
+
+              </div>
+
+              <div className="flex items-center gap-3 border-t border-[var(--sutra-border)] pt-4 sm:block sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+
+                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Questions</span>
+
+                <span className="font-[var(--font-serif)] text-5xl leading-none text-[var(--sutra-teal)]">21</span>
+
+              </div>
+
+            </div>
+
+
+
+            <div className="mt-8 space-y-3 sm:mt-10">
+
+              {questions.map((question, index) => {
+
+                const yesValue = index < 7 ? 0 : 1;
+
+                const noValue = index < 7 ? 1 : 0;
+
+                return (
+
+                  <fieldset key={index} className="grid min-w-0 scroll-mt-28 gap-4 border border-[var(--sutra-border)] bg-white px-4 py-5 transition-colors sm:grid-cols-[minmax(0,1fr)_176px] sm:items-center sm:gap-8 sm:px-6 sm:py-5">
+
+                    <legend className="sr-only">Question {index + 1}: {question}</legend>
+
+                    <div className="grid grid-cols-[34px_minmax(0,1fr)] gap-3 sm:gap-4">
+
+                      <span aria-hidden="true" className="pt-0.5 font-[var(--font-serif)] text-base text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
+
+                      <p className="text-[15px] font-medium leading-7 text-[var(--sutra-ink)] sm:text-base sm:leading-7">{question}</p>
+
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+
+                      {[["Yes", yesValue], ["No", noValue]].map(([label, value]) => {
+
+                        const selected = answers[index] === value;
+
+                        return (
+
+                          <label key={label} className="group cursor-pointer">
+
+                            <input
+
+                              type="radio"
+
+                              name={`question-${index}`}
+
+                              value={value}
+
+                              checked={selected}
+
+                              onChange={() => choose(index, Number(value))}
+
+                              className="peer sr-only"
+
+                            />
+
+                            <span className={`flex min-h-11 items-center justify-center gap-2 border px-3 text-sm font-medium transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--sutra-teal)] ${selected ? "border-[var(--sutra-teal)] bg-[var(--sutra-teal)] text-white" : "border-[var(--sutra-border-strong)] bg-white text-[var(--sutra-muted)] group-hover:border-[var(--sutra-teal)] group-hover:text-[var(--sutra-ink)]"}`}>
+
+                              <span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center border ${selected ? "border-white bg-white" : "border-[var(--sutra-border-strong)] bg-transparent"}`}>
+
+                                {selected && <span className="h-2 w-2 bg-[var(--sutra-teal)]" />}
+
+                              </span>
+
+                              {label}
+
+                            </span>
+
+                          </label>
+
+                        );
+
+                      })}
+
+                    </div>
+
+                  </fieldset>
+
+                );
+
+              })}
+
+            </div>
+
+
+
+          </div>
+
+        </Container>
+
+      </section>
+
       <section id="health-snapshot" className="scroll-mt-24 border-b border-[var(--sutra-border)] bg-white">
 
         <Container>
@@ -552,7 +671,7 @@ export default function ScoreQuestionnaire() {
 
             <div className="max-w-3xl">
 
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 1 · Health snapshot</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 2 · Health snapshot</p>
 
               <h2 className="mt-3 font-[var(--font-serif)] text-4xl font-medium leading-tight tracking-[-0.03em] sm:text-6xl">
 
@@ -782,130 +901,6 @@ export default function ScoreQuestionnaire() {
 
             </form>
 
-          </div>
-
-        </Container>
-
-      </section>
-
-
-
-      <section id="questions" className="scroll-mt-24 bg-[var(--sutra-porcelain)]">
-
-        <Container>
-
-          <div className="mx-auto max-w-5xl py-12 sm:py-16 lg:py-20">
-
-            <div className="grid gap-6 border-b border-[var(--sutra-border-strong)] pb-8 sm:grid-cols-[minmax(0,1fr)_130px] sm:items-end sm:gap-10">
-
-              <div className="max-w-3xl">
-
-                <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 2 · Lifestyle questions</p>
-
-                <h2 className="mt-3 font-[var(--font-serif)] text-4xl font-medium leading-tight tracking-[-0.03em] sm:text-6xl">
-
-                  Review your usual routine
-
-                </h2>
-
-                <p className="mt-4 text-base leading-7 text-[var(--sutra-muted)]">
-
-                  Choose Yes or No based on what is typical for you rather than an unusual day. The first seven statements use the questionnaire’s reverse-scoring rule, so answer each statement as written.
-
-                </p>
-
-              </div>
-
-              <div className="flex items-center gap-3 border-t border-[var(--sutra-border)] pt-4 sm:block sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
-
-                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Questions</span>
-
-                <span className="font-[var(--font-serif)] text-5xl leading-none text-[var(--sutra-teal)]">21</span>
-
-              </div>
-
-            </div>
-
-
-
-            <div className="mt-8 space-y-3 sm:mt-10">
-
-              {questions.map((question, index) => {
-
-                const yesValue = index < 7 ? 0 : 1;
-
-                const noValue = index < 7 ? 1 : 0;
-
-                return (
-
-                  <fieldset key={index} className="grid min-w-0 scroll-mt-28 gap-4 border border-[var(--sutra-border)] bg-white px-4 py-5 transition-colors sm:grid-cols-[minmax(0,1fr)_176px] sm:items-center sm:gap-8 sm:px-6 sm:py-5">
-
-                    <legend className="sr-only">Question {index + 1}: {question}</legend>
-
-                    <div className="grid grid-cols-[34px_minmax(0,1fr)] gap-3 sm:gap-4">
-
-                      <span aria-hidden="true" className="pt-0.5 font-[var(--font-serif)] text-base text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
-
-                      <p className="text-[15px] font-medium leading-7 text-[var(--sutra-ink)] sm:text-base sm:leading-7">{question}</p>
-
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
-
-                      {[["Yes", yesValue], ["No", noValue]].map(([label, value]) => {
-
-                        const selected = answers[index] === value;
-
-                        return (
-
-                          <label key={label} className="group cursor-pointer">
-
-                            <input
-
-                              type="radio"
-
-                              name={`question-${index}`}
-
-                              value={value}
-
-                              checked={selected}
-
-                              onChange={() => choose(index, Number(value))}
-
-                              className="peer sr-only"
-
-                            />
-
-                            <span className={`flex min-h-11 items-center justify-center gap-2 border px-3 text-sm font-medium transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--sutra-teal)] ${selected ? "border-[var(--sutra-teal)] bg-[var(--sutra-teal)] text-white" : "border-[var(--sutra-border-strong)] bg-white text-[var(--sutra-muted)] group-hover:border-[var(--sutra-teal)] group-hover:text-[var(--sutra-ink)]"}`}>
-
-                              <span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center border ${selected ? "border-white bg-white" : "border-[var(--sutra-border-strong)] bg-transparent"}`}>
-
-                                {selected && <span className="h-2 w-2 bg-[var(--sutra-teal)]" />}
-
-                              </span>
-
-                              {label}
-
-                            </span>
-
-                          </label>
-
-                        );
-
-                      })}
-
-                    </div>
-
-                  </fieldset>
-
-                );
-
-              })}
-
-            </div>
-
-
-
             <div className="mt-9 flex flex-col gap-4 border-t border-[var(--sutra-border-strong)] pt-7 sm:flex-row sm:items-center sm:justify-between">
 
               <p className="max-w-xl text-sm leading-6 text-[var(--sutra-muted)]">You can change any measurement or answer before calculating your result.</p>
@@ -1043,6 +1038,8 @@ export default function ScoreQuestionnaire() {
         </Container>
 
       </section>
+
+
 
     </main>
 
