@@ -29,12 +29,7 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
 
-      // Contact - uppercase and lowercase
-      {
-        source: "/Contact",
-        destination: "/contact",
-        permanent: true,
-      },
+      // Contact - legacy .html paths
       {
         source: "/Contact.html",
         destination: "/contact",
@@ -47,11 +42,6 @@ const nextConfig: NextConfig = {
       },
 
       // Volunteer
-      {
-        source: "/volunteer",
-        destination: "/volunteer",
-        permanent: true,
-      },
       {
         source: "/volunteer.html",
         destination: "/volunteer",
