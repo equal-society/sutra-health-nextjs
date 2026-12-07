@@ -1,5 +1,11 @@
-const whatsappUrl =
+﻿"use client";
+
+const WHATSAPP_URL =
   "https://wa.me/919013103676?text=Hi%20Sutra%20Health%2C%20I%20want%20to%20know%20more%20about%20your%20lifestyle%20healthcare%20services.";
+
+// Backend base URL (separate Express service). Set in Next.js env:
+// NEXT_PUBLIC_BACKEND_URL=https://your-backend.example.com
+const BACKEND_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/$/, "");
 
 function WhatsAppMark() {
   return (
@@ -25,11 +31,41 @@ function WhatsAppMark() {
 }
 
 export default function WhatsAppFloat() {
+  function handleClick() {
+    // Track the click (page URL + timestamp) on our backend.
+    // IMPORTANT: we never collect or guess the visitor's phone number here.
+    // The real number is captured only when they send a WhatsApp message (webhook).
+    const payload = {
+      pageUrl: window.location.href,
+      referrer: document.referrer || null,
+      clickedAt: new Date().toISOString(),
+    };
+
+    const url = `${BACKEND_URL}/api/whatsapp/click`;
+
+    // Fire-and-forget: don't block opening WhatsApp.
+    try {
+      if (BACKEND_URL) {
+        fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          keepalive: true,
+        }).catch(() => {
+          /* tracking failure should not affect the user */
+        });
+      }
+    } catch {
+      /* ignore */
+    }
+
+    window.open(WHATSAPP_URL, "_blank", "noopener,noreferrer");
+  }
+
   return (
-    <a
-      href={whatsappUrl}
-      target="_blank"
-      rel="noopener noreferrer"
+    <button
+      type="button"
+      onClick={handleClick}
       aria-label="Chat with Sutra Health on WhatsApp"
       className="
         group fixed z-[9998]
@@ -51,6 +87,6 @@ export default function WhatsAppFloat() {
       <span className="hidden text-xs font-semibold tracking-[0.01em] text-[#173F35] lg:inline">
         WhatsApp
       </span>
-    </a>
+    </button>
   );
 }
