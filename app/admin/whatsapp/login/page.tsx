@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowser } from "@/lib/whatsapp-admin";
+import { getErrorMessage } from "@/lib/errors";
 
 export default function AdminWhatsAppLoginPage() {
   const router = useRouter();
@@ -24,8 +25,8 @@ export default function AdminWhatsAppLoginPage() {
       if (err) throw err;
       router.push("/admin/whatsapp");
       router.refresh();
-    } catch (err: any) {
-      setError(err?.message || "Login failed.");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Login failed."));
     } finally {
       setLoading(false);
     }

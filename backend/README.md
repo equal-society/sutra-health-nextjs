@@ -39,7 +39,7 @@ Set in the Next.js app env (e.g. `.env.local`):
 NEXT_PUBLIC_BACKEND_URL=http://localhost:5000
 ```
 
-The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to `POST /api/health-screenings` and then offers WhatsApp text sharing (wa.me / Web Share API) and copy-to-clipboard.
+The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to `POST /api/health-screenings`, then opens a pre-filled WhatsApp chat with Sutra Health and offers copy-to-clipboard.
 
 ## Admin dashboard
 

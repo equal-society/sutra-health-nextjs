@@ -1,7 +1,10 @@
 "use client";
 
 import Container from "@/components/shared/Container";
+import { getErrorMessage } from "@/lib/errors";
 import { useMemo, useState } from "react";
+
+const WHATSAPP_NUMBER = "919013103676";
 
 const QUESTIONS = [
   "Deep fried foods – Fries, Pakoras, Samosa, Kachori etc. / डीप फ्राइड फूड्स – फ्राइज, पकोड़े, समोसा, कचौरी आदि",
@@ -31,7 +34,7 @@ type Step = 1 | 2 | 3 | 4;
 type FormState = {
   fullName: string; mobileNumber: string; age: string; gender: string; location: string;
   registrationSource: "home" | "chemist" | "clinic" | "website";
-  systolicBp: string; diastolicBp: string; heartRate: string; bodyTemperature: string;
+  systolicBp: string; diastolicBp: string; heartRate: string;
   weightKg: string; heightCm: string; bloodSugar: string;
   existingHealthConditions: string; currentSymptoms: string; additionalNotes: string;
   consentGiven: boolean;
@@ -39,7 +42,7 @@ type FormState = {
 
 const initialForm: FormState = {
   fullName: "", mobileNumber: "", age: "", gender: "", location: "", registrationSource: "website",
-  systolicBp: "", diastolicBp: "", heartRate: "", bodyTemperature: "", weightKg: "", heightCm: "",
+  systolicBp: "", diastolicBp: "", heartRate: "", weightKg: "", heightCm: "",
   bloodSugar: "", existingHealthConditions: "", currentSymptoms: "", additionalNotes: "", consentGiven: false,
 };
 
@@ -74,7 +77,6 @@ function makeReportText(args: { patientCode: string; form: FormState; bmi: numbe
     "Health Measurements",
     `- Blood Pressure: ${bp}`,
     `- Heart Rate: ${form.heartRate || "-"} BPM`,
-    `- Temperature: ${form.bodyTemperature || "-"} °F`,
     `- Weight: ${form.weightKg || "-"} kg`,
     `- Height: ${form.heightCm || "-"} cm`,
     `- BMI: ${bmi ?? "-"}`,
@@ -114,7 +116,6 @@ export default function ScoreQuestionnaire() {
   const systolic = num(form.systolicBp);
   const diastolic = num(form.diastolicBp);
   const pulse = num(form.heartRate);
-  const temp = num(form.bodyTemperature);
   const bmi = useMemo(() => calcBmi(height, weight), [height, weight]);
   const lifestyleScore = useMemo(() => answers.reduce((s, v) => s + v, 0), [answers]);
 
@@ -135,18 +136,17 @@ export default function ScoreQuestionnaire() {
   if ((form.systolicBp.trim() && !form.diastolicBp.trim()) || (!form.systolicBp.trim() && form.diastolicBp.trim())) errors.diastolicBp = errors.diastolicBp || "Enter both systolic and diastolic BP.";
   if (systolic !== null && diastolic !== null && systolic <= diastolic) errors.diastolicBp = "Systolic should be higher than diastolic.";
   if (pulse !== null && (pulse < 30 || pulse > 220)) errors.heartRate = "Heart rate must be 30–220 BPM.";
-  if (temp !== null && (temp < 90 || temp > 110)) errors.bodyTemperature = "Temperature must be 90–110 °F.";
   if (weight !== null && (weight < 10 || weight > 300)) errors.weightKg = "Weight must be 10–300 kg.";
   if (height !== null && (height < 50 || height > 250)) errors.heightCm = "Height must be 50–250 cm.";
   if (!form.consentGiven) errors.consentGiven = "Consent is required to save and share your report.";
 
   function canGoNext(current: Step) {
     if (current === 1) return !errors.fullName && !errors.mobileNumber && !errors.age && !errors.gender;
-    if (current === 2) return !errors.systolicBp && !errors.diastolicBp && !errors.heartRate && !errors.bodyTemperature && !errors.weightKg && !errors.heightCm;
+    if (current === 2) return !errors.systolicBp && !errors.diastolicBp && !errors.heartRate && !errors.weightKg && !errors.heightCm;
     return true;
   }
   function markStep(s: Step) {
-    const map: Record<Step, string[]> = { 1: ["fullName", "mobileNumber", "age", "gender"], 2: ["systolicBp","diastolicBp","heartRate","bodyTemperature","weightKg","heightCm"], 3: [], 4: ["consentGiven"] };
+    const map: Record<Step, string[]> = { 1: ["fullName", "mobileNumber", "age", "gender"], 2: ["systolicBp","diastolicBp","heartRate","weightKg","heightCm"], 3: [], 4: ["consentGiven"] };
     const m: Record<string, boolean> = {}; for (const k of map[s]) m[k] = true; setTouched((p) => ({ ...p, ...m }));
   }
   function goNext() { markStep(step); if (!canGoNext(step)) return; setStep((s) => (Math.min(4, s + 1) as Step)); window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
@@ -171,29 +171,29 @@ export default function ScoreQuestionnaire() {
       const patientCode = json.patient?.patientCode || "HLT-0000";
       setResult({ patientCode, reportText, createdAt: json.record?.createdAt || new Date().toISOString() });
       window.requestAnimationFrame(() => document.getElementById("report-result")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-      // Open WhatsApp with the report pre-filled. User reviews and presses Send manually.
+      // Open the Sutra Health chat with the report pre-filled.
+      // The user still reviews and presses Send manually.
       const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       const wa = isMobile
-        ? `https://wa.me/?text=${encodeURIComponent(reportText)}`
-        : `https://web.whatsapp.com/send?text=${encodeURIComponent(reportText)}`;
+        ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(reportText)}`
+        : `https://web.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(reportText)}`;
       if (waWindow && !waWindow.closed) {
         waWindow.location.href = wa;
       } else {
         window.open(wa, "_blank", "noopener,noreferrer");
       }
-    } catch (e: any) {
+    } catch (err: unknown) {
       if (waWindow && !waWindow.closed) waWindow.close();
-      setSubmitError(e?.message || "Could not save your health report. Please try again.");
+      setSubmitError(getErrorMessage(err, "Could not save your health report. Please try again."));
     }
     finally { setSubmitting(false); }
   }
 
   async function handleCopy() { if (!result) return; await copyText(result.reportText); setCopied(true); setTimeout(() => setCopied(false), 2000); }
-  async function handleWhatsAppShare() {
+  function handleWhatsAppShare() {
     if (!result) return;
     const text = result.reportText;
-    if (navigator.share) { try { await navigator.share({ title: "Health Screening Report", text }); return; } catch { /* fall back */ } }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   }
   function startEdit() { setResult(null); setStep(1); window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
 
@@ -268,7 +268,6 @@ export default function ScoreQuestionnaire() {
                       <Field label="Systolic BP (mmHg)" id="systolicBp" error={touched.systolicBp ? errors.systolicBp : undefined}><input id="systolicBp" type="number" inputMode="numeric" min={70} max={250} value={form.systolicBp} onChange={(e) => { setField("systolicBp", e.target.value); touch("systolicBp"); touch("diastolicBp"); }} onBlur={() => touch("systolicBp")} className={inputClass(!!(touched.systolicBp && errors.systolicBp))} placeholder="e.g. 120" /></Field>
                       <Field label="Diastolic BP (mmHg)" id="diastolicBp" error={touched.diastolicBp ? errors.diastolicBp : undefined}><input id="diastolicBp" type="number" inputMode="numeric" min={40} max={150} value={form.diastolicBp} onChange={(e) => { setField("diastolicBp", e.target.value); touch("systolicBp"); touch("diastolicBp"); }} onBlur={() => touch("diastolicBp")} className={inputClass(!!(touched.diastolicBp && errors.diastolicBp))} placeholder="e.g. 80" /></Field>
                       <Field label="Heart rate (BPM)" id="heartRate" error={touched.heartRate ? errors.heartRate : undefined}><input id="heartRate" type="number" inputMode="numeric" min={30} max={220} value={form.heartRate} onChange={(e) => setField("heartRate", e.target.value)} onBlur={() => touch("heartRate")} className={inputClass(!!(touched.heartRate && errors.heartRate))} placeholder="e.g. 72" /></Field>
-                      <Field label="Body temperature (°F)" id="bodyTemperature" error={touched.bodyTemperature ? errors.bodyTemperature : undefined}><input id="bodyTemperature" type="number" inputMode="decimal" step="0.1" min={90} max={110} value={form.bodyTemperature} onChange={(e) => setField("bodyTemperature", e.target.value)} onBlur={() => touch("bodyTemperature")} className={inputClass(!!(touched.bodyTemperature && errors.bodyTemperature))} placeholder="e.g. 98.6" /></Field>
                       <Field label="Weight (kg)" id="weightKg" error={touched.weightKg ? errors.weightKg : undefined}><input id="weightKg" type="number" inputMode="decimal" step="0.1" min={10} max={300} value={form.weightKg} onChange={(e) => setField("weightKg", e.target.value)} onBlur={() => touch("weightKg")} className={inputClass(!!(touched.weightKg && errors.weightKg))} placeholder="e.g. 65" /></Field>
                       <Field label="Height (cm)" id="heightCm" error={touched.heightCm ? errors.heightCm : undefined}><input id="heightCm" type="number" inputMode="decimal" step="0.1" min={50} max={250} value={form.heightCm} onChange={(e) => setField("heightCm", e.target.value)} onBlur={() => touch("heightCm")} className={inputClass(!!(touched.heightCm && errors.heightCm))} placeholder="e.g. 170" /></Field>
                       <Field label="BMI (auto-calculated)" id="bmi"><input id="bmi" readOnly value={bmi === null ? "—" : bmi.toFixed(2)} className="mt-2 h-12 w-full border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] px-4 font-[var(--font-serif)] text-xl text-[var(--sutra-teal)] outline-none" /></Field>
@@ -335,7 +334,6 @@ export default function ScoreQuestionnaire() {
                       <ReviewBlock title="Health measurements">
                         <ReviewRow label="Blood pressure" value={form.systolicBp && form.diastolicBp ? `${form.systolicBp}/${form.diastolicBp} mmHg` : "-"} />
                         <ReviewRow label="Heart rate" value={form.heartRate ? `${form.heartRate} BPM` : "-"} />
-                        <ReviewRow label="Temperature" value={form.bodyTemperature ? `${form.bodyTemperature} °F` : "-"} />
                         <ReviewRow label="Weight / Height" value={`${form.weightKg || "-"} kg / ${form.heightCm || "-"} cm`} />
                         <ReviewRow label="BMI" value={bmi !== null ? `${bmi.toFixed(2)} (${bmiCategory})` : "-"} />
                         <ReviewRow label="Blood sugar" value={form.bloodSugar || "-"} />
@@ -390,7 +388,7 @@ export default function ScoreQuestionnaire() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Complete health report</p>
                     <textarea readOnly value={result.reportText} className="mt-3 min-h-[420px] w-full rounded-none border border-[var(--sutra-border-strong)] bg-[#FCFCFA] p-4 font-mono text-[13px] leading-6 text-[var(--sutra-ink)] outline-none" aria-label="Health report text" />
-                    <p className="mt-3 text-xs leading-5 text-[var(--sutra-muted)]">Review the message before sending. WhatsApp will open with this report pre-filled — you must press Send yourself.</p>
+                    <p className="mt-3 text-xs leading-5 text-[var(--sutra-muted)]">Review the message before sending. WhatsApp will open the Sutra Health chat with this report pre-filled — you must press Send yourself.</p>
                   </div>
                   <div className="space-y-3">
                     <button type="button" onClick={handleWhatsAppShare} className="inline-flex min-h-12 w-full items-center justify-center bg-[#1F8F5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#18734C]">Share on WhatsApp</button>

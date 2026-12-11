@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminFetch, getSupabaseBrowser } from "@/lib/whatsapp-admin";
+import { getErrorMessage } from "@/lib/errors";
 
 type Patient = { patient_code: string; full_name: string; mobile_number: string; age: number; gender: string; location?: string | null; registration_source: string; };
-type RecordRow = { id: string; created_at: string; systolic_bp: number | null; diastolic_bp: number | null; heart_rate: number | null; body_temperature: number | null; weight_kg: number | null; height_cm: number | null; bmi: number | null; blood_sugar: string | null; existing_health_conditions: string | null; current_symptoms: string | null; additional_notes: string | null; lifestyle_score: number | null; report_text: string; patient: Patient; };
+type RecordRow = { id: string; created_at: string; systolic_bp: number | null; diastolic_bp: number | null; heart_rate: number | null; weight_kg: number | null; height_cm: number | null; bmi: number | null; blood_sugar: string | null; existing_health_conditions: string | null; current_symptoms: string | null; additional_notes: string | null; lifestyle_score: number | null; report_text: string; patient: Patient; };
 
 function fmt(v?: string | null) { if (!v) return "-"; const d = new Date(v); return Number.isNaN(d.getTime()) ? v : d.toLocaleString("en-IN"); }
 
@@ -30,7 +31,7 @@ export default function AdminHealthScreeningsPage() {
     return p.toString();
   }, [search, from, to, source]);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const supabase = getSupabaseBrowser();
@@ -38,14 +39,18 @@ export default function AdminHealthScreeningsPage() {
       if (!data.session) { router.replace("/admin/whatsapp/login"); return; }
       const res = await adminFetch(`/api/health-screenings?${query}`);
       setRows(res.records || []);
-    } catch (e: any) {
-      const msg = e?.message || "Failed to load records.";
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, "Failed to load records.");
       setError(msg);
-      if (String(msg).toLowerCase().includes("not signed in")) router.replace("/admin/whatsapp/login");
+      if (msg.toLowerCase().includes("not signed in")) router.replace("/admin/whatsapp/login");
     } finally { setLoading(false); }
-  }
+  }, [query, router]);
 
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [query]);
+  useEffect(() => {
+    // Reload whenever the filters change.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
 
   async function exportCsv() {
     try {
@@ -61,7 +66,7 @@ export default function AdminHealthScreeningsPage() {
       const a = document.createElement("a");
       a.href = url; a.download = "health-screenings.csv"; a.click();
       URL.revokeObjectURL(url);
-    } catch (e: any) { setError(e?.message || "Export failed."); }
+    } catch (err: unknown) { setError(getErrorMessage(err, "Export failed.")); }
   }
 
   const todayCount = rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length;
@@ -159,7 +164,6 @@ export default function AdminHealthScreeningsPage() {
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <Info label="BP" value={selected.systolic_bp != null ? `${selected.systolic_bp}/${selected.diastolic_bp ?? "-"} mmHg` : "-"} />
                 <Info label="Heart rate" value={selected.heart_rate != null ? `${selected.heart_rate} BPM` : "-"} />
-                <Info label="Temperature" value={selected.body_temperature != null ? `${selected.body_temperature} °F` : "-"} />
                 <Info label="Weight / Height" value={`${selected.weight_kg ?? "-"} kg / ${selected.height_cm ?? "-"} cm`} />
                 <Info label="BMI" value={selected.bmi ?? "-"} />
                 <Info label="Blood sugar" value={selected.blood_sugar || "-"} />

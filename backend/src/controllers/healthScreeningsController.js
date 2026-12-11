@@ -46,7 +46,6 @@ function buildReport({ patientCode, patient, record, createdAt }) {
   lines.push("Health Measurements");
   lines.push(`- Blood Pressure: ${record.systolic_bp ?? "-"}${record.systolic_bp != null && record.diastolic_bp != null ? "/" + record.diastolic_bp : record.diastolic_bp != null ? "/" + record.diastolic_bp : ""} mmHg`);
   lines.push(`- Heart Rate: ${record.heart_rate ?? "-"} BPM`);
-  lines.push(`- Temperature: ${record.body_temperature ?? "-"}°F`);
   lines.push(`- Weight: ${record.weight_kg ?? "-"} kg`);
   lines.push(`- Height: ${record.height_cm ?? "-"} cm`);
   lines.push(`- BMI: ${record.bmi ?? "-"}`);
@@ -107,7 +106,6 @@ export async function createHealthScreening(req, res, next) {
     const systolic = toInt(body.systolicBp);
     const diastolic = toInt(body.diastolicBp);
     const heartRate = toInt(body.heartRate);
-    const temperature = toNumber(body.bodyTemperature);
     const weightKg = toNumber(body.weightKg);
     const heightCm = toNumber(body.heightCm);
     const bloodSugar = optionalText(body.bloodSugar, 60);
@@ -129,7 +127,6 @@ export async function createHealthScreening(req, res, next) {
     if (diastolic !== null && (diastolic < 40 || diastolic > 150)) errors.push("Diastolic BP must be between 40 and 150.");
     if (systolic !== null && diastolic !== null && systolic <= diastolic) errors.push("Systolic BP should be higher than diastolic BP.");
     if (heartRate !== null && (heartRate < 30 || heartRate > 220)) errors.push("Heart rate must be between 30 and 220.");
-    if (temperature !== null && (temperature < 90 || temperature > 110)) errors.push("Body temperature must be between 90 and 110 °F.");
     if (weightKg !== null && (weightKg < 10 || weightKg > 300)) errors.push("Weight must be between 10 and 300 kg.");
     if (heightCm !== null && (heightCm < 50 || heightCm > 250)) errors.push("Height must be between 50 and 250 cm.");
     if (lifestyleScore !== null && (lifestyleScore < 0 || lifestyleScore > 21)) errors.push("Lifestyle score must be between 0 and 21.");
@@ -156,7 +153,6 @@ export async function createHealthScreening(req, res, next) {
       systolic_bp: systolic,
       diastolic_bp: diastolic,
       heart_rate: heartRate,
-      body_temperature: temperature,
       weight_kg: weightKg,
       height_cm: heightCm,
       bmi,
@@ -238,7 +234,7 @@ export async function listHealthScreenings(req, res, next) {
     let query = supabase
       .from("health_records")
       .select(
-        "id, systolic_bp, diastolic_bp, heart_rate, body_temperature, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_score, report_text, created_at, patients!inner(id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at)",
+        "id, systolic_bp, diastolic_bp, heart_rate, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_score, report_text, created_at, patients!inner(id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at)",
         { count: "exact" }
       )
       .order("created_at", { ascending: false })
@@ -266,7 +262,6 @@ export async function listHealthScreenings(req, res, next) {
       systolic_bp: r.systolic_bp,
       diastolic_bp: r.diastolic_bp,
       heart_rate: r.heart_rate,
-      body_temperature: r.body_temperature,
       weight_kg: r.weight_kg,
       height_cm: r.height_cm,
       bmi: r.bmi,
@@ -282,7 +277,7 @@ export async function listHealthScreenings(req, res, next) {
     if (format === "csv") {
       const header = [
         "Patient ID","Name","Mobile","Age","Gender","Location","Source","Report Date",
-        "Systolic BP","Diastolic BP","Heart Rate","Temperature","Weight (kg)","Height (cm)","BMI","Blood Sugar","Lifestyle Score","Conditions","Symptoms","Notes"
+        "Systolic BP","Diastolic BP","Heart Rate","Weight (kg)","Height (cm)","BMI","Blood Sugar","Lifestyle Score","Conditions","Symptoms","Notes"
       ];
       const escape = (v) => {
         const s = v === null || v === undefined ? "" : String(v);
@@ -293,7 +288,7 @@ export async function listHealthScreenings(req, res, next) {
         lines.push([
           r.patient?.patient_code, r.patient?.full_name, r.patient?.mobile_number, r.patient?.age, r.patient?.gender,
           r.patient?.location, r.patient?.registration_source, r.created_at,
-          r.systolic_bp, r.diastolic_bp, r.heart_rate, r.body_temperature, r.weight_kg, r.height_cm, r.bmi, r.blood_sugar,
+          r.systolic_bp, r.diastolic_bp, r.heart_rate, r.weight_kg, r.height_cm, r.bmi, r.blood_sugar,
           r.lifestyle_score, r.existing_health_conditions, r.current_symptoms, r.additional_notes,
         ].map(escape).join(","));
       }

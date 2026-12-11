@@ -1,8 +1,9 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminFetch, getSupabaseBrowser } from "@/lib/whatsapp-admin";
+import { getErrorMessage } from "@/lib/errors";
 
 type Stats = { totalClicks: number; totalCustomers: number; totalMessages: number };
 type Customer = {
@@ -62,7 +63,7 @@ export default function AdminWhatsAppDashboard() {
     return p.toString();
   }, [search, from, to]);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -82,21 +83,22 @@ export default function AdminWhatsAppDashboard() {
       setStats(statsRes.stats);
       setCustomers(customersRes.customers || []);
       setMessages(messagesRes.messages || []);
-    } catch (err: any) {
-      const msg = err?.message || "Failed to load dashboard.";
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, "Failed to load dashboard.");
       setError(msg);
-      if (String(msg).toLowerCase().includes("not signed in")) {
+      if (msg.toLowerCase().includes("not signed in")) {
         router.replace("/admin/whatsapp/login");
       }
     } finally {
       setLoading(false);
     }
-  }
+  }, [query, router]);
 
   useEffect(() => {
+    // Reload whenever the filters change.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [load]);
 
   async function openConversation(customerId: string) {
     setLoadingConversation(true);
@@ -104,8 +106,8 @@ export default function AdminWhatsAppDashboard() {
     try {
       const res = await adminFetch(`/api/admin/whatsapp/customers/${customerId}/conversation`);
       setSelected({ customer: res.customer, messages: res.messages || [] });
-    } catch (err: any) {
-      setError(err?.message || "Failed to load conversation.");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Failed to load conversation."));
     } finally {
       setLoadingConversation(false);
     }
