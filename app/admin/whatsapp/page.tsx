@@ -263,7 +263,7 @@ export default function AdminWhatsAppDashboard() {
         </div>
 
         <p className="mt-6 text-xs text-[#687A73]">
-          Privacy note: phone numbers are stored only when a customer sends a WhatsApp message (webhook). Click tracking stores page/time metadata only.
+          Privacy note: this dashboard stores WhatsApp click metadata (page/time) and any customer/message records present in the database.
         </p>
       </div>
     </main>
@@ -278,3 +278,4 @@ function StatCard({ label, value }: { label: string; value: number | string }) {
     </div>
   );
 }
+

@@ -1,1029 +1,434 @@
- "use client";
-
-
+"use client";
 
 import Container from "@/components/shared/Container";
+import { useMemo, useState } from "react";
 
-import Link from "next/link";
-
-import { useState } from "react";
-
-
-
-const questions = [
-
+const QUESTIONS = [
   "Deep fried foods – Fries, Pakoras, Samosa, Kachori etc. / डीप फ्राइड फूड्स – फ्राइज, पकोड़े, समोसा, कचौरी आदि",
-
   "Processed / Packaged food – Chips, Patties, Bread, Biscuits, Sauces / प्रोसेस्ड / पैकेज्ड फूड – चिप्स, पैटीज़, ब्रेड, बिस्किट, सॉस",
-
-  "Confectionery – Sweets, Chocolates, Toffees, Cakes, Pastries, Ice-Cream / मिठाइयाँ – स्वीट्स, चॉकलेट, टॉफ़ी, केक, पेस्ट्री, आइसक्रीम",
-
+  "Confectionery – Sweets, Chocolates, Toffees, Cakes, Pastries, Ice-Cream / कन्फेक्शनरी – मिठाइयाँ, चॉकलेट, टॉफी, केक, पेस्ट्रीज़, आइसक्रीम",
   "Carbonated drinks – Soft drinks, Sodas / कार्बोनेटेड ड्रिंक्स – सॉफ्ट ड्रिंक्स, सोडा",
-
-  "Caffeinated drinks – Tea and Coffee with Milk / कैफीन युक्त पेय – दूध वाली चाय और कॉफी",
-
+  "Caffeinated drinks – Tea and Coffee with Milk / कैफीन युक्त ड्रिंक – दूध और चाय / कॉफी",
   "Meat – Red Meat / मांस – रेड मीट",
-
   "Alcohol / शराब",
-
-  "Vegetables – Seasonal and green leafy vegetables, salads, chutney / सब्जियाँ – मौसमी और हरी पत्तेदार सब्जियाँ, सलाद, चटनी",
-
+  "Vegetables – Seasonal and green leafy vegetables, salads, chutney / सब्ज़ियाँ – मौसमी और हरी पत्तेदार सब्ज़ियाँ, सलाद, चटनी",
   "Fruits – Seasonal fruits / फल – मौसमी फल",
-
   "Cereals – Whole wheat, parboiled rice, millets, fermented cereals / अनाज – साबुत गेहूं, उबला चावल, मोटे अनाज, फर्मेंटेड अनाज",
-
   "Pulses – Whole pulses, beans, sprouted lentils and gram / दालें – साबुत दालें, बीन्स, अंकुरित दाल और चना",
-
-  "Dairy – Toned milk, curd, buttermilk / डेयरी – टोंड दूध, दही, छाछ",
-
-  "Oils & Fats – Cook in little oil, steam or boil food, add ghee on top / तेल और वसा – कम तेल में पकाएँ, भाप या उबालकर पकाएँ, ऊपर से घी डालें",
-
-  "Sugars – Jaggery, honey, dates, raisins (in moderation) / शक्कर – गुड़, शहद, खजूर, किशमिश (सीमित मात्रा में)",
-
+  "Dairy – Toned milk, curd, buttermilk / डेयरी – टोन्ड दूध, दही, छाछ",
+  "Oils & Fats – Cook in little oil, steam or boil food, add ghee on top / तेल और वसा – कम तेल में पकाएँ, भाप या उबाल कर पकाएँ, ऊपर से घी डालें",
+  "Sugars – Jaggery, honey, dates, raisins (in moderation) / शुगर – गुड़, शहद, खजूर, किशमिश (संयमित मात्रा में)",
   "Walk / Exercise / Yoga / Pranayama for at least 30 minutes daily / प्रतिदिन कम से कम 30 मिनट टहलना / व्यायाम / योग / प्राणायाम",
-
   "Daily Sun Exposure / प्रतिदिन धूप लेना",
-
   "Maintain Healthy Body Weight (BMI below 25) / स्वस्थ शरीर वजन बनाए रखें (BMI 25 से कम)",
-
   "Drink Adequate Water / पर्याप्त पानी पिएँ",
-
   "Live Stress-Free Life and Proper Sleep / तनावमुक्त जीवन और पर्याप्त नींद",
-
-  "Abstain from Addiction (Tobacco, Alcohol, Drugs, Screen) / नशे से दूर रहें (तंबाकू, शराब, ड्रग्स, स्क्रीन)",
-
-  "Meal Times Should Be Fixed. Avoid Overeating / भोजन का समय निश्चित रखें। अधिक खाने से बचें",
-
+  "Abstain from Addiction (Tobacco, Alcohol, Drugs, Screen) / नशे से दूर रहें (तम्बाकू, शराब, ड्रग्स, स्क्रीन)",
+  "Meal Times Should Be Fixed. Avoid Overeating / भोजन का समय निश्चित रखें। अधिक भोजन से बचें",
 ];
 
-
-
-type MeasureField =
-  | "height"
-  | "weight"
-  | "systolic"
-  | "diastolic"
-  | "pulse";
-
-type MeasureValues = Record<MeasureField, string>;
-
-type MeasureErrors = Partial<Record<MeasureField, string>>;
-
-const emptyMeasures: MeasureValues = {
-  height: "",
-  weight: "",
-  systolic: "",
-  diastolic: "",
-  pulse: "",
+type Step = 1 | 2 | 3 | 4;
+type FormState = {
+  fullName: string; mobileNumber: string; age: string; gender: string; location: string;
+  registrationSource: "home" | "chemist" | "clinic" | "website";
+  systolicBp: string; diastolicBp: string; heartRate: string; bodyTemperature: string;
+  weightKg: string; heightCm: string; bloodSugar: string;
+  existingHealthConditions: string; currentSymptoms: string; additionalNotes: string;
+  consentGiven: boolean;
 };
 
-
-
-function validateMeasurement(
-  value: string,
-  label: string,
-  min: number,
-  max: number,
-  unit: string,
-  requiredMessage: string,
-): string | undefined {
-
-  const trimmed = value.trim();
-
-  if (!trimmed) {
-    return requiredMessage;
-  }
-
-  const number = Number(trimmed);
-
-  if (!Number.isFinite(number)) {
-    return `Enter a valid number for ${label.toLowerCase()}.`;
-  }
-
-  if (number < min || number > max) {
-    return `${label} must be between ${min} and ${max} ${unit}.`;
-  }
-
-  return undefined;
-
-}
-
-
-
-function validateMeasures(values: MeasureValues): MeasureErrors {
-
-  const errors: MeasureErrors = {};
-
-  errors.height = validateMeasurement(
-    values.height,
-    "Height",
-    50,
-    250,
-    "cm",
-    "Height is required to calculate BMI.",
-  );
-
-  errors.weight = validateMeasurement(
-    values.weight,
-    "Weight",
-    10,
-    300,
-    "kg",
-    "Weight is required to calculate BMI.",
-  );
-
-  errors.systolic = validateMeasurement(
-    values.systolic,
-    "Systolic BP",
-    70,
-    250,
-    "mmHg",
-    "Systolic BP is required.",
-  );
-
-  errors.diastolic = validateMeasurement(
-    values.diastolic,
-    "Diastolic BP",
-    40,
-    150,
-    "mmHg",
-    "Diastolic BP is required.",
-  );
-
-  errors.pulse = validateMeasurement(
-    values.pulse,
-    "Pulse rate",
-    30,
-    220,
-    "BPM",
-    "Pulse rate is required.",
-  );
-
-  // Both readings are needed together. If only one is entered,
-  // the missing one is already flagged as required above.
-  if (
-    !errors.systolic &&
-    !errors.diastolic &&
-    Number(values.systolic) <= Number(values.diastolic)
-  ) {
-
-    errors.diastolic =
-      "Systolic pressure should be higher than diastolic pressure.";
-
-  }
-
-  return errors;
-
-}
-
-
-
-type CategoryStyle = {
-
-  label: string;
-
-  className: string;
-
+const initialForm: FormState = {
+  fullName: "", mobileNumber: "", age: "", gender: "", location: "", registrationSource: "website",
+  systolicBp: "", diastolicBp: "", heartRate: "", bodyTemperature: "", weightKg: "", heightCm: "",
+  bloodSugar: "", existingHealthConditions: "", currentSymptoms: "", additionalNotes: "", consentGiven: false,
 };
 
+function num(v: string) { if (!v.trim()) return null; const n = Number(v); return Number.isFinite(n) ? n : null; }
+function calcBmi(heightCm: number | null, weightKg: number | null) {
+  if (!heightCm || !weightKg || heightCm <= 0 || weightKg <= 0) return null;
+  return Math.round((weightKg / (heightCm / 100) ** 2) * 100) / 100;
+}
+function fmtDateTime(d = new Date()) { return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true }); }
+function categoryBmi(v: number) { if (v < 18.5) return "Underweight"; if (v < 25) return "Healthy Weight"; if (v < 30) return "Overweight"; return "Obesity"; }
+function categoryBp(sys: number, dia: number) {
+  if (sys > 180 || dia > 120) return "Hypertensive Emergency";
+  if (sys >= 140 || dia >= 90) return "Stage 2 Hypertension";
+  if ((sys >= 130 && sys <= 139) || (dia >= 80 && dia <= 89)) return "Stage 1 Hypertension";
+  if (sys >= 120 && sys <= 129 && dia < 80) return "Elevated";
+  return "Normal";
+}
+function categoryPulse(v: number) { if (v < 60) return "Low pulse"; if (v <= 100) return "Normal"; return "High pulse"; }
 
-
-const bmiCategories = {
-
-  underweight: {
-    label: "Underweight",
-    className: "border-red-300 bg-red-50 text-red-800",
-  },
-
-  healthy: {
-    label: "Healthy Weight",
-    className: "border-green-300 bg-green-50 text-green-800",
-  },
-
-  overweight: {
-    label: "Overweight",
-    className: "border-orange-300 bg-orange-50 text-orange-800",
-  },
-
-  obesity: {
-    label: "Obesity",
-    className: "border-yellow-400 bg-yellow-50 text-yellow-900",
-  },
-
-} satisfies Record<string, CategoryStyle>;
-
-
-
-function getBmiCategory(value: number): CategoryStyle {
-
-  // WHO cutoffs.
-  if (value < 18.5) {
-    return bmiCategories.underweight;
-  }
-
-  if (value < 25) {
-    return bmiCategories.healthy;
-  }
-
-  if (value < 30) {
-    return bmiCategories.overweight;
-  }
-
-  return bmiCategories.obesity;
-
+function makeReportText(args: { patientCode: string; form: FormState; bmi: number | null; lifestyleScore: number; createdAt: string; }) {
+  const { patientCode, form, bmi, lifestyleScore, createdAt } = args;
+  const bp = form.systolicBp && form.diastolicBp ? `${form.systolicBp}/${form.diastolicBp} mmHg` : (form.systolicBp || form.diastolicBp ? `${form.systolicBp || "-"}/${form.diastolicBp || "-"} mmHg` : "-");
+  return [
+    "HEALTH SCREENING REPORT",
+    "",
+    `Patient ID: ${patientCode}`,
+    `Name: ${form.fullName}`,
+    `Age: ${form.age}`,
+    `Gender: ${form.gender}`,
+    form.location ? `Location: ${form.location}` : null,
+    "",
+    "Health Measurements",
+    `- Blood Pressure: ${bp}`,
+    `- Heart Rate: ${form.heartRate || "-"} BPM`,
+    `- Temperature: ${form.bodyTemperature || "-"} °F`,
+    `- Weight: ${form.weightKg || "-"} kg`,
+    `- Height: ${form.heightCm || "-"} cm`,
+    `- BMI: ${bmi ?? "-"}`,
+    `- Blood Sugar: ${form.bloodSugar || "-"}`,
+    `- Lifestyle Assessment Score: ${lifestyleScore}/21`,
+    "",
+    "Health Information",
+    `- Existing Health Conditions: ${form.existingHealthConditions || "-"}`,
+    `- Current Symptoms: ${form.currentSymptoms || "-"}`,
+    `- Additional Notes: ${form.additionalNotes || "-"}`,
+    "",
+    `Report Date: ${createdAt}`,
+    "",
+    "Disclaimer: This report contains recorded health measurements and is not a medical diagnosis. Please consult a qualified healthcare professional for interpretation.",
+  ].filter((l) => l !== null).join("\n");
 }
 
-
-
-const bpCategories = {
-
-  normal: {
-    label: "Normal",
-    className: "border-green-300 bg-green-50 text-green-800",
-  },
-
-  elevated: {
-    label: "Elevated",
-    className: "border-yellow-400 bg-yellow-50 text-yellow-900",
-  },
-
-  stage1: {
-    label: "Stage 1 Hypertension",
-    className: "border-orange-300 bg-orange-50 text-orange-800",
-  },
-
-  stage2: {
-    label: "Stage 2 Hypertension",
-    className: "border-red-300 bg-red-50 text-red-800",
-  },
-
-  severe: {
-    label: "Severe Hypertension",
-    className: "border-red-500 bg-red-100 text-red-900",
-  },
-
-  emergency: {
-    label: "Hypertensive Emergency",
-    className: "border-red-700 bg-red-100 text-red-900",
-  },
-
-} satisfies Record<string, CategoryStyle>;
-
-
-
-function getBloodPressureCategory(
-  systolic: number,
-  diastolic: number,
-): CategoryStyle {
-
-  // Supplied table, highest severity first.
-  // "Severe" and "Emergency" share the same >180 and/or >120 thresholds,
-  // so the more urgent label is shown for those readings.
-  if (systolic > 180 || diastolic > 120) {
-    return bpCategories.emergency;
-  }
-
-  if (systolic >= 140 || diastolic >= 90) {
-    return bpCategories.stage2;
-  }
-
-  if (
-    (systolic >= 130 && systolic <= 139) ||
-    (diastolic >= 80 && diastolic <= 89)
-  ) {
-    return bpCategories.stage1;
-  }
-
-  if (systolic >= 120 && systolic <= 129 && diastolic < 80) {
-    return bpCategories.elevated;
-  }
-
-  return bpCategories.normal;
-
+async function copyText(text: string) {
+  if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
 }
-
-
-
-const pulseCategories = {
-
-  low: {
-    label: "Low pulse",
-    className: "border-blue-300 bg-blue-50 text-blue-800",
-  },
-
-  normal: {
-    label: "Normal",
-    className: "border-green-300 bg-green-50 text-green-800",
-  },
-
-  high: {
-    label: "High pulse",
-    className: "border-orange-400 bg-orange-50 text-red-700",
-  },
-
-} satisfies Record<string, CategoryStyle>;
-
-
-
-function getPulseCategory(value: number): CategoryStyle {
-
-  if (value < 60) {
-    return pulseCategories.low;
-  }
-
-  if (value <= 100) {
-    return pulseCategories.normal;
-  }
-
-  return pulseCategories.high;
-
-}
-
-
-
-function CategoryBadge({ category }: { category: CategoryStyle }) {
-
-  return (
-
-    <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${category.className}`}>
-
-      {category.label}
-
-    </span>
-
-  );
-
-}
-
-
 
 export default function ScoreQuestionnaire() {
+  const [step, setStep] = useState<Step>(1);
+  const [form, setForm] = useState<FormState>(initialForm);
+  const [answers, setAnswers] = useState<number[]>(QUESTIONS.map(() => 0));
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<{ patientCode: string; reportText: string; createdAt: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  const [answers, setAnswers] = useState<number[]>(questions.map(() => 0));
+  const height = num(form.heightCm);
+  const weight = num(form.weightKg);
+  const systolic = num(form.systolicBp);
+  const diastolic = num(form.diastolicBp);
+  const pulse = num(form.heartRate);
+  const temp = num(form.bodyTemperature);
+  const bmi = useMemo(() => calcBmi(height, weight), [height, weight]);
+  const lifestyleScore = useMemo(() => answers.reduce((s, v) => s + v, 0), [answers]);
 
-  const [score, setScore] = useState<number | null>(null);
+  function setField<K extends keyof FormState>(key: K, value: FormState[K]) { setForm((p) => ({ ...p, [key]: value })); }
+  function touch(key: string) { setTouched((p) => ({ ...p, [key]: true })); }
 
-  const [measures, setMeasures] = useState<MeasureValues>(emptyMeasures);
+  const errors: Record<string, string> = {};
+  if (!form.fullName.trim()) errors.fullName = "Full name is required.";
+  const mobileDigits = form.mobileNumber.replace(/\D/g, "");
+  if (!mobileDigits) errors.mobileNumber = "Mobile number is required.";
+  else if (mobileDigits.length < 8 || mobileDigits.length > 15) errors.mobileNumber = "Enter a valid mobile number.";
+  const ageN = num(form.age);
+  if (ageN === null) errors.age = "Age is required.";
+  else if (ageN < 1 || ageN > 120) errors.age = "Age must be between 1 and 120.";
+  if (!form.gender) errors.gender = "Please select a gender.";
+  if (systolic !== null && (systolic < 70 || systolic > 250)) errors.systolicBp = "Systolic BP must be 70–250 mmHg.";
+  if (diastolic !== null && (diastolic < 40 || diastolic > 150)) errors.diastolicBp = "Diastolic BP must be 40–150 mmHg.";
+  if ((form.systolicBp.trim() && !form.diastolicBp.trim()) || (!form.systolicBp.trim() && form.diastolicBp.trim())) errors.diastolicBp = errors.diastolicBp || "Enter both systolic and diastolic BP.";
+  if (systolic !== null && diastolic !== null && systolic <= diastolic) errors.diastolicBp = "Systolic should be higher than diastolic.";
+  if (pulse !== null && (pulse < 30 || pulse > 220)) errors.heartRate = "Heart rate must be 30–220 BPM.";
+  if (temp !== null && (temp < 90 || temp > 110)) errors.bodyTemperature = "Temperature must be 90–110 °F.";
+  if (weight !== null && (weight < 10 || weight > 300)) errors.weightKg = "Weight must be 10–300 kg.";
+  if (height !== null && (height < 50 || height > 250)) errors.heightCm = "Height must be 50–250 cm.";
+  if (!form.consentGiven) errors.consentGiven = "Consent is required to save and share your report.";
 
-  const [touchedMeasures, setTouchedMeasures] = useState<
-    Record<MeasureField, boolean>
-  >({
-    height: false,
-    weight: false,
-    systolic: false,
-    diastolic: false,
-    pulse: false,
-  });
-
-  const measureErrors = validateMeasures(measures);
-
-  const heightInCm = Number(measures.height);
-  const weightInKg = Number(measures.weight);
-
-  const bmi =
-    measures.height.trim() !== "" &&
-    measures.weight.trim() !== "" &&
-    Number.isFinite(heightInCm) &&
-    Number.isFinite(weightInKg) &&
-    heightInCm > 0 &&
-    weightInKg > 0
-      ? weightInKg / (heightInCm / 100) ** 2
-      : null;
-
-  const bmiCategory = bmi === null ? null : getBmiCategory(bmi);
-
-  const systolicNumber = Number(measures.systolic);
-  const diastolicNumber = Number(measures.diastolic);
-
-  // Recalculated on every keystroke once both readings are valid.
-  const bpCategory =
-    measures.systolic.trim() !== "" &&
-    measures.diastolic.trim() !== "" &&
-    !measureErrors.systolic &&
-    !measureErrors.diastolic
-      ? getBloodPressureCategory(systolicNumber, diastolicNumber)
-      : null;
-
-  const pulseNumber = Number(measures.pulse);
-
-  const pulseCategory =
-    measures.pulse.trim() !== "" && !measureErrors.pulse
-      ? getPulseCategory(pulseNumber)
-      : null;
-
-
-
-  function visibleError(field: MeasureField): string | undefined {
-
-    return touchedMeasures[field] ? measureErrors[field] : undefined;
-
+  function canGoNext(current: Step) {
+    if (current === 1) return !errors.fullName && !errors.mobileNumber && !errors.age && !errors.gender;
+    if (current === 2) return !errors.systolicBp && !errors.diastolicBp && !errors.heartRate && !errors.bodyTemperature && !errors.weightKg && !errors.heightCm;
+    return true;
   }
+  function markStep(s: Step) {
+    const map: Record<Step, string[]> = { 1: ["fullName", "mobileNumber", "age", "gender"], 2: ["systolicBp","diastolicBp","heartRate","bodyTemperature","weightKg","heightCm"], 3: [], 4: ["consentGiven"] };
+    const m: Record<string, boolean> = {}; for (const k of map[s]) m[k] = true; setTouched((p) => ({ ...p, ...m }));
+  }
+  function goNext() { markStep(step); if (!canGoNext(step)) return; setStep((s) => (Math.min(4, s + 1) as Step)); window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
+  function goBack() { setStep((s) => (Math.max(1, s - 1) as Step)); }
 
-
-
-  function updateMeasure(field: MeasureField, value: string) {
-
-    setMeasures((current) => ({ ...current, [field]: value }));
-
-    // One blood-pressure reading is never enough — require its pair.
-    if (field === "systolic" || field === "diastolic") {
-
-      setTouchedMeasures((current) => ({
-        ...current,
-        systolic: true,
-        diastolic: true,
-      }));
-
+  async function handleSubmit() {
+    const all: Record<string, boolean> = {};
+    for (const k of [...Object.keys(errors), "fullName","mobileNumber","age","gender","consentGiven"]) all[k] = true;
+    setTouched((p) => ({ ...p, ...all }));
+    if (Object.keys(errors).length > 0) { setSubmitError("Please fix the highlighted fields before saving."); setStep(1); return; }
+    setSubmitError(""); setSubmitting(true);
+    // Open a window synchronously on the save click to avoid popup blockers,
+    // then navigate it to WhatsApp after the report is saved.
+    const waWindow = window.open("about:blank", "_blank");
+    try {
+      const backend = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/$/, "");
+      const url = backend ? `${backend}/api/health-screenings` : "/api/health-screenings";
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, lifestyleScore, lifestyleAnswers: answers }) });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) throw new Error(json?.error || "Could not save your health report. Please try again.");
+      const reportText = json.reportText || makeReportText({ patientCode: json.patient?.patientCode || "HLT-0000", form, bmi, lifestyleScore, createdAt: fmtDateTime() });
+      const patientCode = json.patient?.patientCode || "HLT-0000";
+      setResult({ patientCode, reportText, createdAt: json.record?.createdAt || new Date().toISOString() });
+      window.requestAnimationFrame(() => document.getElementById("report-result")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      // Open WhatsApp with the report pre-filled. User reviews and presses Send manually.
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const wa = isMobile
+        ? `https://wa.me/?text=${encodeURIComponent(reportText)}`
+        : `https://web.whatsapp.com/send?text=${encodeURIComponent(reportText)}`;
+      if (waWindow && !waWindow.closed) {
+        waWindow.location.href = wa;
+      } else {
+        window.open(wa, "_blank", "noopener,noreferrer");
+      }
+    } catch (e: any) {
+      if (waWindow && !waWindow.closed) waWindow.close();
+      setSubmitError(e?.message || "Could not save your health report. Please try again.");
     }
-
+    finally { setSubmitting(false); }
   }
 
-
-
-  function touchMeasure(field: MeasureField) {
-
-    setTouchedMeasures((current) => ({ ...current, [field]: true }));
-
+  async function handleCopy() { if (!result) return; await copyText(result.reportText); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+  async function handleWhatsAppShare() {
+    if (!result) return;
+    const text = result.reportText;
+    if (navigator.share) { try { await navigator.share({ title: "Health Screening Report", text }); return; } catch { /* fall back */ } }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   }
+  function startEdit() { setResult(null); setStep(1); window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
 
-
-
-  function choose(index: number, value: number) {
-
-    setAnswers((current) => current.map((answer, i) => (i === index ? value : answer)));
-
-    setScore(null);
-
-  }
-
-
-
-  function calculateScore() {
-
-    // Measurements are optional; the score only uses the 21 answers.
-    setScore(answers.reduce((sum, value) => sum + value, 0));
-
-    requestAnimationFrame(() =>
-
-      document.getElementById("score-result")?.scrollIntoView({ behavior: "smooth", block: "center" })
-
-    );
-
-  }
-
-
+  const bpCategory = systolic !== null && diastolic !== null && !errors.systolicBp && !errors.diastolicBp ? categoryBp(systolic, diastolic) : null;
+  const pulseCategory = pulse !== null && !errors.heartRate ? categoryPulse(pulse) : null;
+  const bmiCategory = bmi !== null ? categoryBmi(bmi) : null;
+  const stepLabels = ["Personal details", "Health measurements", "Lifestyle assessment", "Review & save"];
 
   return (
-
     <main className="bg-[var(--sutra-porcelain)] text-[var(--sutra-ink)]">
-
-      <section aria-labelledby="assessment-title" className="relative flex min-h-[min(700px,calc(100svh-80px))] items-end overflow-hidden bg-[#172D29]">
-
+      <section aria-labelledby="assessment-title" className="relative flex min-h-[min(560px,calc(100svh-80px))] items-end overflow-hidden bg-[#172D29]">
         <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/images/hero.webp')" }} />
-
         <div aria-hidden="true" className="absolute inset-0 bg-[#101C19]/55" />
-
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#101C19]/85 via-[#101C19]/55 to-[#101C19]/20" />
-
         <Container>
-
-          <div className="relative z-10 max-w-4xl py-20 sm:py-24 lg:py-28">
-
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/75">21-point lifestyle assessment</p>
-
-            <h1 id="assessment-title" className="mt-5 max-w-4xl font-[var(--font-serif)] text-[44px] font-medium leading-[1.02] tracking-[-0.04em] text-white sm:text-6xl lg:text-[76px]">
-
-              21-Point Lifestyle Assessment
-
-            </h1>
-
-            <p className="mt-6 max-w-2xl text-base leading-7 text-white/85 sm:text-lg sm:leading-8">
-
-              Answer the 21 lifestyle statements and calculate your score straight away. Measurements are optional — afterwards you can add your height and weight to see your BMI, plus both blood-pressure readings and your pulse rate. The result is a simple self-reflection score, not a clinical assessment.
-
-            </p>
-
-            <a href="#questions" className="mt-8 inline-flex min-h-12 items-center bg-[#F7F5EF] px-6 text-sm font-semibold text-[#17413D] transition-colors hover:bg-white">
-
-              Start the assessment <span aria-hidden="true" className="ml-3">↓</span>
-
-            </a>
-
+          <div className="relative z-10 max-w-4xl py-16 sm:py-20 lg:py-24">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/75">Health screening & lifestyle assessment</p>
+            <h1 id="assessment-title" className="mt-5 max-w-4xl font-[var(--font-serif)] text-[40px] font-medium leading-[1.02] tracking-[-0.04em] text-white sm:text-6xl">Your Health Report, made simple</h1>
+            <p className="mt-6 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">Fill in your details, answer 21 quick lifestyle questions, and get a complete health report you can save and share on WhatsApp.</p>
+            <a href="#assessment-flow" className="mt-8 inline-flex min-h-12 items-center bg-[#F7F5EF] px-6 text-sm font-semibold text-[#17413D] transition-colors hover:bg-white">Start <span aria-hidden="true" className="ml-3">→</span></a>
           </div>
-
         </Container>
-
       </section>
 
-
-
-      <section id="questions" className="scroll-mt-24 bg-[var(--sutra-porcelain)]">
-
+      <section id="assessment-flow" className="scroll-mt-24">
         <Container>
-
-          <div className="mx-auto max-w-5xl py-12 sm:py-16 lg:py-20">
-
-            <div className="grid gap-6 border-b border-[var(--sutra-border-strong)] pb-8 sm:grid-cols-[minmax(0,1fr)_130px] sm:items-end sm:gap-10">
-
-              <div className="max-w-3xl">
-
-                <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 1 · Lifestyle questions</p>
-
-                <h2 className="mt-3 font-[var(--font-serif)] text-4xl font-medium leading-tight tracking-[-0.03em] sm:text-6xl">
-
-                  Review your usual routine
-
-                </h2>
-
-                <p className="mt-4 text-base leading-7 text-[var(--sutra-muted)]">
-
-                  Choose Yes or No based on what is typical for you rather than an unusual day. The first seven statements use the questionnaire’s reverse-scoring rule, so answer each statement as written.
-
-                </p>
-
-              </div>
-
-              <div className="flex items-center gap-3 border-t border-[var(--sutra-border)] pt-4 sm:block sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
-
-                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Questions</span>
-
-                <span className="font-[var(--font-serif)] text-5xl leading-none text-[var(--sutra-teal)]">21</span>
-
-              </div>
-
-            </div>
-
-
-
-            <div className="mt-8 space-y-3 sm:mt-10">
-
-              {questions.map((question, index) => {
-
-                const yesValue = index < 7 ? 0 : 1;
-
-                const noValue = index < 7 ? 1 : 0;
-
+          <div className="mx-auto max-w-5xl py-10 sm:py-14">
+            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Progress">
+              {stepLabels.map((label, i) => {
+                const n = (i + 1) as Step; const active = step === n; const done = step > n || !!result;
                 return (
-
-                  <fieldset key={index} className="grid min-w-0 scroll-mt-28 gap-4 border border-[var(--sutra-border)] bg-white px-4 py-5 transition-colors sm:grid-cols-[minmax(0,1fr)_176px] sm:items-center sm:gap-8 sm:px-6 sm:py-5">
-
-                    <legend className="sr-only">Question {index + 1}: {question}</legend>
-
-                    <div className="grid grid-cols-[34px_minmax(0,1fr)] gap-3 sm:gap-4">
-
-                      <span aria-hidden="true" className="pt-0.5 font-[var(--font-serif)] text-base text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
-
-                      <p className="text-[15px] font-medium leading-7 text-[var(--sutra-ink)] sm:text-base sm:leading-7">{question}</p>
-
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
-
-                      {[["Yes", yesValue], ["No", noValue]].map(([label, value]) => {
-
-                        const selected = answers[index] === value;
-
-                        return (
-
-                          <label key={label} className="group cursor-pointer">
-
-                            <input
-
-                              type="radio"
-
-                              name={`question-${index}`}
-
-                              value={value}
-
-                              checked={selected}
-
-                              onChange={() => choose(index, Number(value))}
-
-                              className="peer sr-only"
-
-                            />
-
-                            <span className={`flex min-h-11 items-center justify-center gap-2 border px-3 text-sm font-medium transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--sutra-teal)] ${selected ? "border-[var(--sutra-teal)] bg-[var(--sutra-teal)] text-white" : "border-[var(--sutra-border-strong)] bg-white text-[var(--sutra-muted)] group-hover:border-[var(--sutra-teal)] group-hover:text-[var(--sutra-ink)]"}`}>
-
-                              <span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center border ${selected ? "border-white bg-white" : "border-[var(--sutra-border-strong)] bg-transparent"}`}>
-
-                                {selected && <span className="h-2 w-2 bg-[var(--sutra-teal)]" />}
-
-                              </span>
-
-                              {label}
-
-                            </span>
-
-                          </label>
-
-                        );
-
-                      })}
-
-                    </div>
-
-                  </fieldset>
-
+                  <li key={label} className={`border px-3 py-3 ${active ? "border-[var(--sutra-teal)] bg-white" : done ? "border-[var(--sutra-teal)]/30 bg-[var(--sutra-pale-sage)]" : "border-[var(--sutra-border)] bg-white/70"}`}>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--sutra-muted)]">Step {n}</p>
+                    <p className={`mt-1 text-sm font-medium ${active ? "text-[var(--sutra-teal)]" : "text-[var(--sutra-ink)]"}`}>{label}</p>
+                  </li>
                 );
-
               })}
+            </ol>
 
-            </div>
-
-
-
-            <div className="mt-9 flex flex-col gap-4 border-t border-[var(--sutra-border-strong)] pt-7 sm:flex-row sm:items-center sm:justify-between">
-
-              <p className="max-w-xl text-sm leading-6 text-[var(--sutra-muted)]">You can change any answer and recalculate your result at any time.</p>
-
-              <button
-
-                type="button"
-
-                onClick={calculateScore}
-
-                className="inline-flex min-h-12 w-full items-center justify-center bg-[var(--sutra-teal)] px-7 py-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sutra-teal)] focus-visible:ring-offset-2 sm:w-auto"
-
-              >
-
-                Calculate my score <span aria-hidden="true" className="ml-3">→</span>
-
-              </button>
-
-            </div>
-
-
-
-            {score !== null && (
-
-              <div id="score-result" role="status" aria-live="polite" className="mt-8 border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] p-5 sm:p-8 scroll-mt-28">
-
-                <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(180px,240px)] sm:items-center sm:gap-8">
-
+            {!result && (
+              <div className="mt-8 border border-[var(--sutra-border)] bg-white p-5 sm:p-8">
+                {step === 1 && (
                   <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Your result</p>
-
-                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl leading-tight text-[var(--sutra-ink)] sm:text-4xl">Your assessment results</h2>
-
-
-
+                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 1 of 4</p>
+                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">Personal details</h2>
+                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">We use this to create your Patient ID and health report. Your details are kept private.</p>
+                    <div className="mt-8 grid gap-5 sm:grid-cols-2">
+                      <Field label="Full name *" id="fullName" error={touched.fullName ? errors.fullName : undefined}><input id="fullName" value={form.fullName} onChange={(e) => setField("fullName", e.target.value)} onBlur={() => touch("fullName")} className={inputClass(!!(touched.fullName && errors.fullName))} placeholder="Your full name" autoComplete="name" /></Field>
+                      <Field label="Mobile number *" id="mobileNumber" error={touched.mobileNumber ? errors.mobileNumber : undefined}><input id="mobileNumber" value={form.mobileNumber} onChange={(e) => setField("mobileNumber", e.target.value)} onBlur={() => touch("mobileNumber")} className={inputClass(!!(touched.mobileNumber && errors.mobileNumber))} placeholder="e.g. 9876543210" inputMode="tel" autoComplete="tel" /></Field>
+                      <Field label="Age *" id="age" error={touched.age ? errors.age : undefined}><input id="age" type="number" min={1} max={120} value={form.age} onChange={(e) => setField("age", e.target.value)} onBlur={() => touch("age")} className={inputClass(!!(touched.age && errors.age))} placeholder="Years" inputMode="numeric" /></Field>
+                      <Field label="Gender *" id="gender" error={touched.gender ? errors.gender : undefined}>
+                        <select id="gender" value={form.gender} onChange={(e) => setField("gender", e.target.value)} onBlur={() => touch("gender")} className={inputClass(!!(touched.gender && errors.gender))}>
+                          <option value="">Select gender</option><option value="Female">Female</option><option value="Male">Male</option><option value="Other">Other</option><option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                      </Field>
+                      <Field label="Location" id="location"><input id="location" value={form.location} onChange={(e) => setField("location", e.target.value)} className={inputClass(false)} placeholder="City / area (optional)" autoComplete="address-level2" /></Field>
+                      <Field label="Registration source" id="registrationSource" hint="Where is this screening being done?">
+                        <select id="registrationSource" value={form.registrationSource} onChange={(e) => setField("registrationSource", e.target.value as FormState["registrationSource"])} className={inputClass(false)}>
+                          <option value="website">Website / self</option><option value="home">Home visit</option><option value="chemist">Chemist / pharmacy</option><option value="clinic">Clinic</option>
+                        </select>
+                      </Field>
+                    </div>
                   </div>
-
-                  <div className="flex items-baseline gap-2 border-t border-[var(--sutra-border-strong)] pt-5 sm:justify-end sm:border-l sm:border-t-0 sm:pl-7 sm:pt-0">
-
-                    <strong className="font-[var(--font-serif)] text-7xl font-medium leading-none tracking-[-0.05em] text-[var(--sutra-teal)] sm:text-8xl">{score}</strong>
-
-                    <span className="text-xl text-[var(--sutra-muted)] sm:text-2xl">/ 21</span>
-
-                  </div>
-
-                </div>
-
-                <div className="mt-6 grid gap-5 border-t border-[var(--sutra-border-strong)] pt-5 sm:grid-cols-3">
-
-                  <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Your BMI</p>
-
-                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">{bmi?.toFixed(2) ?? "—"}</p>
-
-                    {bmiCategory && (
-                      <div className="mt-2">
-                        <CategoryBadge category={bmiCategory} />
-                      </div>
-                    )}
-
-                  </div>
-
-                  <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Blood pressure</p>
-
-                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">
-                      {measures.systolic.trim() !== "" && measures.diastolic.trim() !== "" ? (
-                        <>{measures.systolic}/{measures.diastolic} <span className="text-base text-[var(--sutra-muted)]">mmHg</span></>
-                      ) : "—"}
-                    </p>
-
-                    {bpCategory && (
-                      <div className="mt-2">
-                        <CategoryBadge category={bpCategory} />
-                      </div>
-                    )}
-
-                  </div>
-
-                  <div>
-
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Pulse rate</p>
-
-                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-ink)]">
-                      {measures.pulse.trim() !== "" ? (
-                        <>{measures.pulse} <span className="text-base text-[var(--sutra-muted)]">BPM</span></>
-                      ) : "—"}
-                    </p>
-
-                    {pulseCategory && (
-                      <div className="mt-2">
-                        <CategoryBadge category={pulseCategory} />
-                      </div>
-                    )}
-
-                  </div>
-
-                </div>
-
-                <p className="mt-4 text-sm leading-6 text-[var(--sutra-muted)]">
-                  Measurements are optional. <a href="#health-snapshot" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Add your measurements below</a> to fill in BMI, blood pressure and pulse rate — your score will not change.
-                </p>
-
-                <div className="mt-6 flex flex-col gap-3 border-t border-[var(--sutra-border-strong)] pt-5 sm:flex-row sm:items-center sm:justify-between">
-
-                  <p className="max-w-xl text-sm leading-6 text-[var(--sutra-muted)]">
-
-                    Use the result as a prompt for discussion, not as a measure of disease risk or treatment need. If you want personal guidance, discuss your responses with an appropriate healthcare professional.
-
-                  </p>
-
-                  <Link href="/book-appointment" className="inline-flex min-h-11 shrink-0 items-center justify-center bg-[var(--sutra-teal)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)]">
-
-                    Book a consultation <span aria-hidden="true" className="ml-3">→</span>
-
-                  </Link>
-
-                </div>
-
-              </div>
-
-            )}
-
-            <div className="mt-8 border-l-2 border-[var(--sutra-sand)] pl-4">
-
-              <p className="text-sm leading-6 text-[var(--sutra-muted)]">
-
-                This questionnaire is for reflection only. It is not a diagnosis, clinical risk score or substitute for professional medical advice. Do not start, stop or change prescribed treatment based on this result.
-
-              </p>
-
-            </div>
-
-            <nav aria-label="Related information" className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm">
-
-              <Link href="/resources/articles" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Read Our Articles</Link>
-
-              <Link href="/services" className="font-medium text-[var(--sutra-teal)] underline underline-offset-4">Explore services</Link>
-
-            </nav>
-
-          </div>
-
-        </Container>
-
-      </section>
-
-      <section id="health-snapshot" className="scroll-mt-24 border-b border-[var(--sutra-border)] bg-white">
-
-        <Container>
-
-          <div className="mx-auto max-w-5xl py-12 sm:py-16 lg:py-20">
-
-            <div className="max-w-3xl">
-
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 2 · Health snapshot</p>
-
-              <h2 className="mt-3 font-[var(--font-serif)] text-4xl font-medium leading-tight tracking-[-0.03em] sm:text-6xl">
-
-                Record your measurements (optional)
-
-              </h2>
-
-              <p className="mt-4 text-base leading-7 text-[var(--sutra-muted)]">
-
-                Your score is already calculated — these details are for context only. Enter your height and weight to calculate your BMI, add both blood-pressure readings, and record your pulse rate. These values stay in your browser; nothing is submitted to a server.
-
-              </p>
-
-            </div>
-
-
-
-            <div className="mt-10 space-y-10">
-
-              <fieldset>
-
-                <legend className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--sutra-teal)]">Body measurements</legend>
-
-                <div className="mt-5 grid gap-5 sm:grid-cols-3">
-
-                  <div>
-
-                    <label htmlFor="measure-height" className="block text-sm font-medium text-[var(--sutra-ink)]">Height (cm)</label>
-
-                    <input
-                      id="measure-height"
-                      type="number"
-                      inputMode="decimal"
-                      min={50}
-                      max={250}
-                      step="any"
-                      placeholder="For example, 170"
-                      value={measures.height}
-                      onChange={(event) => updateMeasure("height", event.target.value)}
-                      onBlur={() => touchMeasure("height")}
-                      aria-invalid={visibleError("height") ? true : undefined}
-                      aria-describedby={visibleError("height") ? "measure-height-error" : undefined}
-                      className={`mt-2 h-12 w-full border bg-white px-4 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)] ${visibleError("height") ? "border-red-500" : "border-[var(--sutra-border-strong)]"}`}
-                    />
-
-                    {visibleError("height") && (
-                      <p id="measure-height-error" role="alert" className="mt-1.5 text-xs leading-5 text-red-700">{visibleError("height")}</p>
-                    )}
-
-                  </div>
-
-                  <div>
-
-                    <label htmlFor="measure-weight" className="block text-sm font-medium text-[var(--sutra-ink)]">Weight (kg)</label>
-
-                    <input
-                      id="measure-weight"
-                      type="number"
-                      inputMode="decimal"
-                      min={10}
-                      max={300}
-                      step="any"
-                      placeholder="For example, 70"
-                      value={measures.weight}
-                      onChange={(event) => updateMeasure("weight", event.target.value)}
-                      onBlur={() => touchMeasure("weight")}
-                      aria-invalid={visibleError("weight") ? true : undefined}
-                      aria-describedby={visibleError("weight") ? "measure-weight-error" : undefined}
-                      className={`mt-2 h-12 w-full border bg-white px-4 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)] ${visibleError("weight") ? "border-red-500" : "border-[var(--sutra-border-strong)]"}`}
-                    />
-
-                    {visibleError("weight") && (
-                      <p id="measure-weight-error" role="alert" className="mt-1.5 text-xs leading-5 text-red-700">{visibleError("weight")}</p>
-                    )}
-
-                  </div>
-
-                  <div>
-
-                    <label htmlFor="measure-bmi" className="block text-sm font-medium text-[var(--sutra-ink)]">BMI (calculated)</label>
-
-                    <input
-                      id="measure-bmi"
-                      type="text"
-                      readOnly
-                      value={bmi === null ? "—" : bmi.toFixed(2)}
-                      aria-describedby="measure-bmi-hint"
-                      className="mt-2 h-12 w-full cursor-default border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] px-4 font-[var(--font-serif)] text-xl text-[var(--sutra-teal)] outline-none"
-                    />
-
-                    <p id="measure-bmi-hint" className="mt-1.5 text-xs leading-5 text-[var(--sutra-muted)]">Weight ÷ height², updated automatically.</p>
-
-                  </div>
-
-                </div>
-
-              </fieldset>
-
-
-
-              <fieldset className="border-t border-[var(--sutra-border)] pt-8">
-
-                <legend className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--sutra-teal)]">Blood pressure</legend>
-
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--sutra-muted)]">
-
-                  Both readings are required. If you enter one, please enter the other as well.
-
-                </p>
-
-                <div className="mt-5 grid gap-5 sm:grid-cols-2">
-
-                  <div>
-
-                    <label htmlFor="measure-systolic" className="block text-sm font-medium text-[var(--sutra-ink)]">Systolic BP (mmHg)</label>
-
-                    <input
-                      id="measure-systolic"
-                      type="number"
-                      inputMode="decimal"
-                      min={70}
-                      max={250}
-                      step="any"
-                      placeholder="Upper number, for example 120"
-                      value={measures.systolic}
-                      onChange={(event) => updateMeasure("systolic", event.target.value)}
-                      onBlur={() => touchMeasure("systolic")}
-                      aria-invalid={visibleError("systolic") ? true : undefined}
-                      aria-describedby={visibleError("systolic") ? "measure-systolic-error" : undefined}
-                      className={`mt-2 h-12 w-full border bg-white px-4 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)] ${visibleError("systolic") ? "border-red-500" : "border-[var(--sutra-border-strong)]"}`}
-                    />
-
-                    {visibleError("systolic") && (
-                      <p id="measure-systolic-error" role="alert" className="mt-1.5 text-xs leading-5 text-red-700">{visibleError("systolic")}</p>
-                    )}
-
-                  </div>
-
-                  <div>
-
-                    <label htmlFor="measure-diastolic" className="block text-sm font-medium text-[var(--sutra-ink)]">Diastolic BP (mmHg)</label>
-
-                    <input
-                      id="measure-diastolic"
-                      type="number"
-                      inputMode="decimal"
-                      min={40}
-                      max={150}
-                      step="any"
-                      placeholder="Lower number, for example 80"
-                      value={measures.diastolic}
-                      onChange={(event) => updateMeasure("diastolic", event.target.value)}
-                      onBlur={() => touchMeasure("diastolic")}
-                      aria-invalid={visibleError("diastolic") ? true : undefined}
-                      aria-describedby={visibleError("diastolic") ? "measure-diastolic-error" : undefined}
-                      className={`mt-2 h-12 w-full border bg-white px-4 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)] ${visibleError("diastolic") ? "border-red-500" : "border-[var(--sutra-border-strong)]"}`}
-                    />
-
-                    {visibleError("diastolic") && (
-                      <p id="measure-diastolic-error" role="alert" className="mt-1.5 text-xs leading-5 text-red-700">{visibleError("diastolic")}</p>
-                    )}
-
-                  </div>
-
-                </div>
-
-                {bpCategory && (
-
-                  <div role="status" aria-live="polite" className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--sutra-border)] pt-5">
-
-                    <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">BP category</span>
-
-                    <CategoryBadge category={bpCategory} />
-
-                    <span className="text-xs text-[var(--sutra-muted)]">Updates as you change either reading.</span>
-
-                  </div>
-
                 )}
 
-                <div className="mt-5 border-t border-[var(--sutra-border)] pt-6">
-
-                  <label htmlFor="measure-pulse" className="block text-sm font-medium text-[var(--sutra-ink)]">Pulse Rate / Heart Rate (BPM)</label>
-
-                  <input
-                    id="measure-pulse"
-                    type="number"
-                    inputMode="numeric"
-                    min={30}
-                    max={220}
-                    step="1"
-                    placeholder="For example, 72"
-                    value={measures.pulse}
-                    onChange={(event) => updateMeasure("pulse", event.target.value)}
-                    onBlur={() => touchMeasure("pulse")}
-                    aria-invalid={visibleError("pulse") ? true : undefined}
-                    aria-describedby={visibleError("pulse") ? "measure-pulse-error" : undefined}
-                    className={`mt-2 h-12 w-full max-w-sm border bg-white px-4 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)] ${visibleError("pulse") ? "border-red-500" : "border-[var(--sutra-border-strong)]"}`}
-                  />
-
-                  {visibleError("pulse") && (
-                    <p id="measure-pulse-error" role="alert" className="mt-1.5 text-xs leading-5 text-red-700">{visibleError("pulse")}</p>
-                  )}
-
-                  {pulseCategory && (
-                    <div role="status" aria-live="polite" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-
-                      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Pulse category</span>
-
-                      <CategoryBadge category={pulseCategory} />
-
-                      <span className="text-xs text-[var(--sutra-muted)]">Updates as you change your pulse rate.</span>
-
+                {step === 2 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 2 of 4</p>
+                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">Health measurements</h2>
+                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">Enter what you know. All fields here are optional, but more details make a better report. BMI is calculated automatically.</p>
+                    <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                      <Field label="Systolic BP (mmHg)" id="systolicBp" error={touched.systolicBp ? errors.systolicBp : undefined}><input id="systolicBp" type="number" inputMode="numeric" min={70} max={250} value={form.systolicBp} onChange={(e) => { setField("systolicBp", e.target.value); touch("systolicBp"); touch("diastolicBp"); }} onBlur={() => touch("systolicBp")} className={inputClass(!!(touched.systolicBp && errors.systolicBp))} placeholder="e.g. 120" /></Field>
+                      <Field label="Diastolic BP (mmHg)" id="diastolicBp" error={touched.diastolicBp ? errors.diastolicBp : undefined}><input id="diastolicBp" type="number" inputMode="numeric" min={40} max={150} value={form.diastolicBp} onChange={(e) => { setField("diastolicBp", e.target.value); touch("systolicBp"); touch("diastolicBp"); }} onBlur={() => touch("diastolicBp")} className={inputClass(!!(touched.diastolicBp && errors.diastolicBp))} placeholder="e.g. 80" /></Field>
+                      <Field label="Heart rate (BPM)" id="heartRate" error={touched.heartRate ? errors.heartRate : undefined}><input id="heartRate" type="number" inputMode="numeric" min={30} max={220} value={form.heartRate} onChange={(e) => setField("heartRate", e.target.value)} onBlur={() => touch("heartRate")} className={inputClass(!!(touched.heartRate && errors.heartRate))} placeholder="e.g. 72" /></Field>
+                      <Field label="Body temperature (°F)" id="bodyTemperature" error={touched.bodyTemperature ? errors.bodyTemperature : undefined}><input id="bodyTemperature" type="number" inputMode="decimal" step="0.1" min={90} max={110} value={form.bodyTemperature} onChange={(e) => setField("bodyTemperature", e.target.value)} onBlur={() => touch("bodyTemperature")} className={inputClass(!!(touched.bodyTemperature && errors.bodyTemperature))} placeholder="e.g. 98.6" /></Field>
+                      <Field label="Weight (kg)" id="weightKg" error={touched.weightKg ? errors.weightKg : undefined}><input id="weightKg" type="number" inputMode="decimal" step="0.1" min={10} max={300} value={form.weightKg} onChange={(e) => setField("weightKg", e.target.value)} onBlur={() => touch("weightKg")} className={inputClass(!!(touched.weightKg && errors.weightKg))} placeholder="e.g. 65" /></Field>
+                      <Field label="Height (cm)" id="heightCm" error={touched.heightCm ? errors.heightCm : undefined}><input id="heightCm" type="number" inputMode="decimal" step="0.1" min={50} max={250} value={form.heightCm} onChange={(e) => setField("heightCm", e.target.value)} onBlur={() => touch("heightCm")} className={inputClass(!!(touched.heightCm && errors.heightCm))} placeholder="e.g. 170" /></Field>
+                      <Field label="BMI (auto-calculated)" id="bmi"><input id="bmi" readOnly value={bmi === null ? "—" : bmi.toFixed(2)} className="mt-2 h-12 w-full border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] px-4 font-[var(--font-serif)] text-xl text-[var(--sutra-teal)] outline-none" /></Field>
+                      <Field label="Blood sugar (optional)" id="bloodSugar" hint="e.g. fasting 98 mg/dL"><input id="bloodSugar" value={form.bloodSugar} onChange={(e) => setField("bloodSugar", e.target.value)} className={inputClass(false)} placeholder="Optional" /></Field>
                     </div>
+                    <div className="mt-6 flex flex-wrap gap-2 text-xs">{bpCategory && <Badge label={`BP: ${bpCategory}`} />}{pulseCategory && <Badge label={`Pulse: ${pulseCategory}`} />}{bmiCategory && <Badge label={`BMI: ${bmiCategory}`} />}</div>
+                    <div className="mt-8 grid gap-5">
+                      <Field label="Existing health conditions" id="existingHealthConditions"><textarea id="existingHealthConditions" value={form.existingHealthConditions} onChange={(e) => setField("existingHealthConditions", e.target.value)} className={textAreaClass()} rows={3} placeholder="e.g. diabetes, hypertension, none" /></Field>
+                      <Field label="Current symptoms" id="currentSymptoms"><textarea id="currentSymptoms" value={form.currentSymptoms} onChange={(e) => setField("currentSymptoms", e.target.value)} className={textAreaClass()} rows={3} placeholder="e.g. headache, fatigue, none" /></Field>
+                      <Field label="Additional notes" id="additionalNotes"><textarea id="additionalNotes" value={form.additionalNotes} onChange={(e) => setField("additionalNotes", e.target.value)} className={textAreaClass()} rows={3} placeholder="Anything else you want to include" /></Field>
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 3 of 4</p>
+                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">Lifestyle assessment (21 questions)</h2>
+                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">Choose Yes or No based on your usual routine. Your score updates automatically.</p>
+                    <div className="mt-6 flex items-center justify-between border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] px-4 py-3">
+                      <span className="text-sm font-medium text-[var(--sutra-muted)]">Current lifestyle score</span>
+                      <span className="font-[var(--font-serif)] text-3xl text-[var(--sutra-teal)]">{lifestyleScore}<span className="text-base text-[var(--sutra-muted)]"> / 21</span></span>
+                    </div>
+                    <div className="mt-6 space-y-3">
+                      {QUESTIONS.map((q, index) => {
+                        const yesValue = index < 7 ? 0 : 1; const noValue = index < 7 ? 1 : 0;
+                        const qText = q.split(" / ")[0]; const qHi = q.split(" / ").slice(1).join(" / ");
+                        return (
+                          <fieldset key={index} className="grid gap-4 border border-[var(--sutra-border)] bg-white px-4 py-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center">
+                            <legend className="sr-only">Question {index + 1}</legend>
+                            <div className="grid grid-cols-[30px_minmax(0,1fr)] gap-3">
+                              <span className="pt-0.5 font-[var(--font-serif)] text-sm text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
+                              <div><p className="text-sm font-medium leading-6 text-[var(--sutra-ink)]">{qText}</p>{qHi && <p className="mt-1 text-xs leading-5 text-[var(--sutra-muted)]">{qHi}</p>}</div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              {[["Yes", yesValue], ["No", noValue]].map(([label, value]) => {
+                                const selected = answers[index] === value;
+                                return (
+                                  <label key={String(label)} className="cursor-pointer">
+                                    <input type="radio" name={`q-${index}`} className="peer sr-only" checked={selected} onChange={() => setAnswers((prev) => prev.map((a, i) => (i === index ? Number(value) : a)))} />
+                                    <span className={`flex min-h-10 items-center justify-center border px-3 text-sm font-medium ${selected ? "border-[var(--sutra-teal)] bg-[var(--sutra-teal)] text-white" : "border-[var(--sutra-border-strong)] bg-white text-[var(--sutra-muted)] hover:border-[var(--sutra-teal)]"}`}>{label}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </fieldset>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {step === 4 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">Step 4 of 4</p>
+                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">Review & save your report</h2>
+                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">Check your details. When you save, a Patient ID and a text health report will be generated.</p>
+                    <div className="mt-8 grid gap-6 lg:grid-cols-2">
+                      <ReviewBlock title="Personal details">
+                        <ReviewRow label="Name" value={form.fullName || "-"} /><ReviewRow label="Mobile" value={form.mobileNumber || "-"} />
+                        <ReviewRow label="Age / Gender" value={`${form.age || "-"} / ${form.gender || "-"}`} />
+                        <ReviewRow label="Location" value={form.location || "-"} /><ReviewRow label="Source" value={form.registrationSource} />
+                      </ReviewBlock>
+                      <ReviewBlock title="Health measurements">
+                        <ReviewRow label="Blood pressure" value={form.systolicBp && form.diastolicBp ? `${form.systolicBp}/${form.diastolicBp} mmHg` : "-"} />
+                        <ReviewRow label="Heart rate" value={form.heartRate ? `${form.heartRate} BPM` : "-"} />
+                        <ReviewRow label="Temperature" value={form.bodyTemperature ? `${form.bodyTemperature} °F` : "-"} />
+                        <ReviewRow label="Weight / Height" value={`${form.weightKg || "-"} kg / ${form.heightCm || "-"} cm`} />
+                        <ReviewRow label="BMI" value={bmi !== null ? `${bmi.toFixed(2)} (${bmiCategory})` : "-"} />
+                        <ReviewRow label="Blood sugar" value={form.bloodSugar || "-"} />
+                        <ReviewRow label="Lifestyle score" value={`${lifestyleScore} / 21`} />
+                      </ReviewBlock>
+                    </div>
+                    <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                      <ReviewBlock title="Health information">
+                        <ReviewRow label="Existing conditions" value={form.existingHealthConditions || "-"} />
+                        <ReviewRow label="Current symptoms" value={form.currentSymptoms || "-"} />
+                        <ReviewRow label="Additional notes" value={form.additionalNotes || "-"} />
+                      </ReviewBlock>
+                      <div className="border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] p-5">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Consent (required)</p>
+                        <label className="mt-4 flex gap-3 text-sm leading-6 text-[var(--sutra-ink)]">
+                          <input type="checkbox" checked={form.consentGiven} onChange={(e) => { setField("consentGiven", e.target.checked); touch("consentGiven"); }} className="mt-1 h-4 w-4 accent-[#173F35]" />
+                          <span>I confirm the information I provided is accurate to the best of my knowledge, and I consent to Sutra Health storing it for health screening and follow-up.</span>
+                        </label>
+                        {touched.consentGiven && errors.consentGiven && <p className="mt-2 text-xs text-red-700">{errors.consentGiven}</p>}
+                        <p className="mt-4 text-xs leading-5 text-[var(--sutra-muted)]">This report is for health screening support. It is not a medical diagnosis.</p>
+                      </div>
+                    </div>
+                    {submitError && <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{submitError}</div>}
+                  </div>
+                )}
+
+                <div className="mt-8 flex flex-col gap-3 border-t border-[var(--sutra-border)] pt-6 sm:flex-row sm:items-center sm:justify-between">
+                  <button type="button" onClick={goBack} disabled={step === 1 || submitting} className="inline-flex min-h-11 items-center justify-center border border-[var(--sutra-border-strong)] px-5 py-3 text-sm font-medium text-[var(--sutra-ink)] disabled:opacity-40">Back</button>
+                  {step < 4 ? (
+                    <button type="button" onClick={goNext} className="inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--sutra-teal-hover)]">Continue <span aria-hidden="true" className="ml-2">→</span></button>
+                  ) : (
+                    <button type="button" onClick={handleSubmit} disabled={submitting} className="inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--sutra-teal-hover)] disabled:opacity-60">{submitting ? "Saving report..." : "Save & generate report"}</button>
                   )}
-
                 </div>
+              </div>
+            )}
 
-              </fieldset>
+            {result && (
+              <div id="report-result" className="mt-8 scroll-mt-24 border border-[var(--sutra-border-strong)] bg-white p-5 sm:p-8">
+                <div className="flex flex-col gap-4 border-b border-[var(--sutra-border)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#2F7A5E]">Registration successful</p>
+                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl text-[var(--sutra-ink)]">Your health report is ready</h2>
+                    <p className="mt-2 text-sm text-[var(--sutra-muted)]">Your details were saved securely. You can share the report on WhatsApp or copy it.</p>
+                  </div>
+                  <div className="border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] px-4 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Patient ID</p>
+                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-teal)]">{result.patientCode}</p>
+                  </div>
+                </div>
+                <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Complete health report</p>
+                    <textarea readOnly value={result.reportText} className="mt-3 min-h-[420px] w-full rounded-none border border-[var(--sutra-border-strong)] bg-[#FCFCFA] p-4 font-mono text-[13px] leading-6 text-[var(--sutra-ink)] outline-none" aria-label="Health report text" />
+                    <p className="mt-3 text-xs leading-5 text-[var(--sutra-muted)]">Review the message before sending. WhatsApp will open with this report pre-filled — you must press Send yourself.</p>
+                  </div>
+                  <div className="space-y-3">
+                    <button type="button" onClick={handleWhatsAppShare} className="inline-flex min-h-12 w-full items-center justify-center bg-[#1F8F5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#18734C]">Share on WhatsApp</button>
+                    <button type="button" onClick={handleCopy} className="inline-flex min-h-12 w-full items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-semibold text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">{copied ? "Copied" : "Copy report"}</button>
+                    <button type="button" onClick={startEdit} className="inline-flex min-h-12 w-full items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-medium text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">Edit details</button>
+                    <div className="border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] p-4 text-xs leading-5 text-[var(--sutra-muted)]">
+                      <p className="font-semibold text-[var(--sutra-ink)]">Privacy</p>
+                      <p className="mt-1">No private report link is created. The report is shared only as text when you choose to send it.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
-            </div>
-
+            <p className="mt-6 text-xs leading-5 text-[var(--sutra-muted)]">This tool is for health screening and self-reflection. It is not a diagnosis or medical advice.</p>
           </div>
-
         </Container>
-
       </section>
-
-
-
     </main>
-
   );
-
 }
+
+function Field({ label, id, error, hint, children }: { label: string; id: string; error?: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-[var(--sutra-ink)]">{label}</label>
+      {children}
+      {hint && !error && <p className="mt-1.5 text-xs leading-5 text-[var(--sutra-muted)]">{hint}</p>}
+      {error && <p className="mt-1.5 text-xs leading-5 text-red-700" role="alert">{error}</p>}
+    </div>
+  );
+}
+function ReviewBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (<div className="border border-[var(--sutra-border)] bg-white p-5"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">{title}</p><div className="mt-4 space-y-2">{children}</div></div>);
+}
+function ReviewRow({ label, value }: { label: string; value: string }) {
+  return (<div className="flex gap-3 text-sm"><span className="w-36 shrink-0 text-[var(--sutra-muted)]">{label}</span><span className="min-w-0 text-[var(--sutra-ink)] break-words">{value}</span></div>);
+}
+function Badge({ label }: { label: string }) { return <span className="inline-flex items-center rounded-full border border-[var(--sutra-border-strong)] bg-white px-3 py-1 text-[var(--sutra-muted)]">{label}</span>; }
+function inputClass(invalid: boolean) { return `mt-2 h-12 w-full border bg-white px-4 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)] ${invalid ? "border-red-500" : "border-[var(--sutra-border-strong)]"}`; }
+function textAreaClass() { return "mt-2 w-full border border-[var(--sutra-border-strong)] bg-white px-4 py-3 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)]"; }

@@ -1,9 +1,9 @@
 ﻿import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import webhookRoutes from "./routes/webhook.js";
 import whatsappRoutes from "./routes/whatsapp.js";
 import adminWhatsappRoutes from "./routes/adminWhatsapp.js";
+import healthScreeningsRoutes from "./routes/healthScreenings.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 5000;
@@ -23,14 +23,7 @@ app.use(
   })
 );
 
-// Capture raw body for Meta X-Hub-Signature-256 verification on the webhook route.
-app.use(
-  express.json({
-    verify(req, _res, buf) {
-      req.rawBody = buf;
-    },
-  })
-);
+app.use(express.json());
 
 app.get("/", (_req, res) => {
   res.json({ ok: true, service: "sutra-health-backend" });
@@ -40,11 +33,11 @@ app.get("/api/health", (_req, res) => {
   res.json({ success: true, status: "ok" });
 });
 
-// Meta webhook (GET verification + POST events)
-app.use("/webhook", webhookRoutes);
-
 // Public tracking endpoint (called by website WhatsApp button)
 app.use("/api/whatsapp", whatsappRoutes);
+
+// Public health screening submission + admin listing
+app.use("/api/health-screenings", healthScreeningsRoutes);
 
 // Protected admin endpoints (dashboard)
 app.use("/api/admin/whatsapp", adminWhatsappRoutes);
