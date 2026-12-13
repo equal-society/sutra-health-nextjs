@@ -32,18 +32,16 @@ const QUESTIONS = [
 
 type Step = 1 | 2 | 3 | 4;
 type FormState = {
-  fullName: string; mobileNumber: string; age: string; gender: string; location: string;
-  registrationSource: "home" | "chemist" | "clinic" | "website";
+  fullName: string; mobileNumber: string; age: string; gender: string;
   systolicBp: string; diastolicBp: string; heartRate: string;
-  weightKg: string; heightCm: string; bloodSugar: string;
-  existingHealthConditions: string; currentSymptoms: string; additionalNotes: string;
+  weightKg: string; heightCm: string;
   consentGiven: boolean;
 };
 
 const initialForm: FormState = {
-  fullName: "", mobileNumber: "", age: "", gender: "", location: "", registrationSource: "website",
+  fullName: "", mobileNumber: "", age: "", gender: "",
   systolicBp: "", diastolicBp: "", heartRate: "", weightKg: "", heightCm: "",
-  bloodSugar: "", existingHealthConditions: "", currentSymptoms: "", additionalNotes: "", consentGiven: false,
+  consentGiven: false,
 };
 
 function num(v: string) { if (!v.trim()) return null; const n = Number(v); return Number.isFinite(n) ? n : null; }
@@ -72,7 +70,6 @@ function makeReportText(args: { patientCode: string; form: FormState; bmi: numbe
     `Name: ${form.fullName}`,
     `Age: ${form.age}`,
     `Gender: ${form.gender}`,
-    form.location ? `Location: ${form.location}` : null,
     "",
     "Health Measurements",
     `- Blood Pressure: ${bp}`,
@@ -80,13 +77,7 @@ function makeReportText(args: { patientCode: string; form: FormState; bmi: numbe
     `- Weight: ${form.weightKg || "-"} kg`,
     `- Height: ${form.heightCm || "-"} cm`,
     `- BMI: ${bmi ?? "-"}`,
-    `- Blood Sugar: ${form.bloodSugar || "-"}`,
     `- Lifestyle Assessment Score: ${lifestyleScore}/21`,
-    "",
-    "Health Information",
-    `- Existing Health Conditions: ${form.existingHealthConditions || "-"}`,
-    `- Current Symptoms: ${form.currentSymptoms || "-"}`,
-    `- Additional Notes: ${form.additionalNotes || "-"}`,
     "",
     `Report Date: ${createdAt}`,
     "",
@@ -123,7 +114,7 @@ export default function ScoreQuestionnaire() {
   function touch(key: string) { setTouched((p) => ({ ...p, [key]: true })); }
 
   const errors: Record<string, string> = {};
-  if (!form.fullName.trim()) errors.fullName = "Full name is required.";
+  if (!form.fullName.trim()) errors.fullName = "Name is required.";
   const mobileDigits = form.mobileNumber.replace(/\D/g, "");
   if (!mobileDigits) errors.mobileNumber = "Mobile number is required.";
   else if (mobileDigits.length < 8 || mobileDigits.length > 15) errors.mobileNumber = "Enter a valid mobile number.";
@@ -241,18 +232,12 @@ export default function ScoreQuestionnaire() {
                     <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">Personal details</h2>
                     <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">We use this to create your Patient ID and health report. Your details are kept private.</p>
                     <div className="mt-8 grid gap-5 sm:grid-cols-2">
-                      <Field label="Full name *" id="fullName" error={touched.fullName ? errors.fullName : undefined}><input id="fullName" value={form.fullName} onChange={(e) => setField("fullName", e.target.value)} onBlur={() => touch("fullName")} className={inputClass(!!(touched.fullName && errors.fullName))} placeholder="Your full name" autoComplete="name" /></Field>
+                      <Field label="Name *" id="fullName" error={touched.fullName ? errors.fullName : undefined}><input id="fullName" value={form.fullName} onChange={(e) => setField("fullName", e.target.value)} onBlur={() => touch("fullName")} className={inputClass(!!(touched.fullName && errors.fullName))} placeholder="Your name" autoComplete="name" /></Field>
                       <Field label="Mobile number *" id="mobileNumber" error={touched.mobileNumber ? errors.mobileNumber : undefined}><input id="mobileNumber" value={form.mobileNumber} onChange={(e) => setField("mobileNumber", e.target.value)} onBlur={() => touch("mobileNumber")} className={inputClass(!!(touched.mobileNumber && errors.mobileNumber))} placeholder="e.g. 9876543210" inputMode="tel" autoComplete="tel" /></Field>
                       <Field label="Age *" id="age" error={touched.age ? errors.age : undefined}><input id="age" type="number" min={1} max={120} value={form.age} onChange={(e) => setField("age", e.target.value)} onBlur={() => touch("age")} className={inputClass(!!(touched.age && errors.age))} placeholder="Years" inputMode="numeric" /></Field>
                       <Field label="Gender *" id="gender" error={touched.gender ? errors.gender : undefined}>
                         <select id="gender" value={form.gender} onChange={(e) => setField("gender", e.target.value)} onBlur={() => touch("gender")} className={inputClass(!!(touched.gender && errors.gender))}>
                           <option value="">Select gender</option><option value="Female">Female</option><option value="Male">Male</option><option value="Other">Other</option><option value="Prefer not to say">Prefer not to say</option>
-                        </select>
-                      </Field>
-                      <Field label="Location" id="location"><input id="location" value={form.location} onChange={(e) => setField("location", e.target.value)} className={inputClass(false)} placeholder="City / area (optional)" autoComplete="address-level2" /></Field>
-                      <Field label="Registration source" id="registrationSource" hint="Where is this screening being done?">
-                        <select id="registrationSource" value={form.registrationSource} onChange={(e) => setField("registrationSource", e.target.value as FormState["registrationSource"])} className={inputClass(false)}>
-                          <option value="website">Website / self</option><option value="home">Home visit</option><option value="chemist">Chemist / pharmacy</option><option value="clinic">Clinic</option>
                         </select>
                       </Field>
                     </div>
@@ -271,14 +256,8 @@ export default function ScoreQuestionnaire() {
                       <Field label="Weight (kg)" id="weightKg" error={touched.weightKg ? errors.weightKg : undefined}><input id="weightKg" type="number" inputMode="decimal" step="0.1" min={10} max={300} value={form.weightKg} onChange={(e) => setField("weightKg", e.target.value)} onBlur={() => touch("weightKg")} className={inputClass(!!(touched.weightKg && errors.weightKg))} placeholder="e.g. 65" /></Field>
                       <Field label="Height (cm)" id="heightCm" error={touched.heightCm ? errors.heightCm : undefined}><input id="heightCm" type="number" inputMode="decimal" step="0.1" min={50} max={250} value={form.heightCm} onChange={(e) => setField("heightCm", e.target.value)} onBlur={() => touch("heightCm")} className={inputClass(!!(touched.heightCm && errors.heightCm))} placeholder="e.g. 170" /></Field>
                       <Field label="BMI (auto-calculated)" id="bmi"><input id="bmi" readOnly value={bmi === null ? "—" : bmi.toFixed(2)} className="mt-2 h-12 w-full border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] px-4 font-[var(--font-serif)] text-xl text-[var(--sutra-teal)] outline-none" /></Field>
-                      <Field label="Blood sugar (optional)" id="bloodSugar" hint="e.g. fasting 98 mg/dL"><input id="bloodSugar" value={form.bloodSugar} onChange={(e) => setField("bloodSugar", e.target.value)} className={inputClass(false)} placeholder="Optional" /></Field>
                     </div>
                     <div className="mt-6 flex flex-wrap gap-2 text-xs">{bpCategory && <Badge label={`BP: ${bpCategory}`} />}{pulseCategory && <Badge label={`Pulse: ${pulseCategory}`} />}{bmiCategory && <Badge label={`BMI: ${bmiCategory}`} />}</div>
-                    <div className="mt-8 grid gap-5">
-                      <Field label="Existing health conditions" id="existingHealthConditions"><textarea id="existingHealthConditions" value={form.existingHealthConditions} onChange={(e) => setField("existingHealthConditions", e.target.value)} className={textAreaClass()} rows={3} placeholder="e.g. diabetes, hypertension, none" /></Field>
-                      <Field label="Current symptoms" id="currentSymptoms"><textarea id="currentSymptoms" value={form.currentSymptoms} onChange={(e) => setField("currentSymptoms", e.target.value)} className={textAreaClass()} rows={3} placeholder="e.g. headache, fatigue, none" /></Field>
-                      <Field label="Additional notes" id="additionalNotes"><textarea id="additionalNotes" value={form.additionalNotes} onChange={(e) => setField("additionalNotes", e.target.value)} className={textAreaClass()} rows={3} placeholder="Anything else you want to include" /></Field>
-                    </div>
                   </div>
                 )}
 
@@ -329,23 +308,16 @@ export default function ScoreQuestionnaire() {
                       <ReviewBlock title="Personal details">
                         <ReviewRow label="Name" value={form.fullName || "-"} /><ReviewRow label="Mobile" value={form.mobileNumber || "-"} />
                         <ReviewRow label="Age / Gender" value={`${form.age || "-"} / ${form.gender || "-"}`} />
-                        <ReviewRow label="Location" value={form.location || "-"} /><ReviewRow label="Source" value={form.registrationSource} />
                       </ReviewBlock>
                       <ReviewBlock title="Health measurements">
                         <ReviewRow label="Blood pressure" value={form.systolicBp && form.diastolicBp ? `${form.systolicBp}/${form.diastolicBp} mmHg` : "-"} />
                         <ReviewRow label="Heart rate" value={form.heartRate ? `${form.heartRate} BPM` : "-"} />
                         <ReviewRow label="Weight / Height" value={`${form.weightKg || "-"} kg / ${form.heightCm || "-"} cm`} />
                         <ReviewRow label="BMI" value={bmi !== null ? `${bmi.toFixed(2)} (${bmiCategory})` : "-"} />
-                        <ReviewRow label="Blood sugar" value={form.bloodSugar || "-"} />
                         <ReviewRow label="Lifestyle score" value={`${lifestyleScore} / 21`} />
                       </ReviewBlock>
                     </div>
-                    <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                      <ReviewBlock title="Health information">
-                        <ReviewRow label="Existing conditions" value={form.existingHealthConditions || "-"} />
-                        <ReviewRow label="Current symptoms" value={form.currentSymptoms || "-"} />
-                        <ReviewRow label="Additional notes" value={form.additionalNotes || "-"} />
-                      </ReviewBlock>
+                    <div className="mt-6">
                       <div className="border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] p-5">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">Consent (required)</p>
                         <label className="mt-4 flex gap-3 text-sm leading-6 text-[var(--sutra-ink)]">
@@ -429,4 +401,3 @@ function ReviewRow({ label, value }: { label: string; value: string }) {
 }
 function Badge({ label }: { label: string }) { return <span className="inline-flex items-center rounded-full border border-[var(--sutra-border-strong)] bg-white px-3 py-1 text-[var(--sutra-muted)]">{label}</span>; }
 function inputClass(invalid: boolean) { return `mt-2 h-12 w-full border bg-white px-4 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)] ${invalid ? "border-red-500" : "border-[var(--sutra-border-strong)]"}`; }
-function textAreaClass() { return "mt-2 w-full border border-[var(--sutra-border-strong)] bg-white px-4 py-3 text-[15px] text-[var(--sutra-ink)] outline-none transition-colors placeholder:text-[var(--sutra-muted)] focus:border-[var(--sutra-teal)]"; }

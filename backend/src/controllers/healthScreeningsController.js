@@ -49,15 +49,9 @@ function buildReport({ patientCode, patient, record, createdAt }) {
   lines.push(`- Weight: ${record.weight_kg ?? "-"} kg`);
   lines.push(`- Height: ${record.height_cm ?? "-"} cm`);
   lines.push(`- BMI: ${record.bmi ?? "-"}`);
-  lines.push(`- Blood Sugar: ${record.blood_sugar || "-"}`);
   if (record.lifestyle_score !== null && record.lifestyle_score !== undefined) {
     lines.push(`- Lifestyle Assessment Score: ${record.lifestyle_score}/21`);
   }
-  lines.push("");
-  lines.push("Health Information");
-  lines.push(`- Existing Health Conditions: ${record.existing_health_conditions || "-"}`);
-  lines.push(`- Current Symptoms: ${record.current_symptoms || "-"}`);
-  lines.push(`- Additional Notes: ${record.additional_notes || "-"}`);
   lines.push("");
   lines.push(`Report Date: ${fmtDateTime(createdAt)}`);
   lines.push("");
