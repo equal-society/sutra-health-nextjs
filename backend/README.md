@@ -39,7 +39,7 @@ Set in the Next.js app env (e.g. `.env.local`):
 NEXT_PUBLIC_BACKEND_URL=http://localhost:5000
 ```
 
-The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to `POST /api/health-screenings`, then opens a pre-filled WhatsApp chat with Sutra Health and offers copy-to-clipboard.
+The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to the same-origin Next.js route `POST /api/health-screenings`, which saves directly to Supabase using `SUPABASE_SECRET_KEY`. This avoids browser-side "Failed to fetch" errors when the Express service is unavailable. The form then opens a pre-filled WhatsApp chat with Sutra Health and offers copy-to-clipboard. The Express service still serves the admin listing/CSV export and WhatsApp tracking endpoints.
 
 ## Admin dashboard
 
