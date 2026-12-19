@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowser } from "@/lib/whatsapp-admin";
 import { getErrorMessage } from "@/lib/errors";
+import { getAnswerStatus } from "@/lib/lifestyle-report";
+import { LIFESTYLE_QUESTIONS } from "@/lib/lifestyle-questions";
 
 type Patient = {
   patient_code: string;
@@ -29,6 +31,7 @@ type RecordRow = {
   current_symptoms: string | null;
   additional_notes: string | null;
   lifestyle_score: number | null;
+  lifestyle_answers: number[] | null;
   report_text: string;
   patient: Patient | null;
 };
@@ -44,6 +47,52 @@ function fmt(v?: string | null) {
 function fmtBp(s: number | null, d: number | null) {
   if (s == null && d == null) return "-";
   return `${s ?? "-"}/${d ?? "-"} mmHg`;
+}
+
+const ANSWER_STATUS_LABEL = {
+  green: "Healthy",
+  yellow: "Moderate risk",
+  red: "High priority",
+} as const;
+
+function buildFullReport(row: RecordRow): string {
+  const p = row.patient;
+  const answers = row.lifestyle_answers || [];
+  const lines = [
+    "FULL HEALTH SCREENING REPORT",
+    "",
+    `Patient ID: ${p?.patient_code || "-"}`,
+    `Name: ${p?.full_name || "-"}`,
+    `Mobile: ${p?.mobile_number || "-"}`,
+    `Age / Gender: ${p ? `${p.age} / ${p.gender}` : "-"}`,
+    `Location: ${p?.location || "-"}`,
+    `Source: ${p?.registration_source || "-"}`,
+    `Assessment Date: ${fmt(row.created_at)}`,
+    "",
+    "HEALTH MEASUREMENTS",
+    `- Blood Pressure: ${fmtBp(row.systolic_bp, row.diastolic_bp)}`,
+    `- Heart Rate: ${row.heart_rate != null ? `${row.heart_rate} BPM` : "-"}`,
+    `- Weight: ${row.weight_kg != null ? `${row.weight_kg} kg` : "-"}`,
+    `- Height: ${row.height_cm != null ? `${row.height_cm} cm` : "-"}`,
+    `- BMI: ${row.bmi ?? "-"}`,
+    `- Blood Sugar: ${row.blood_sugar || "-"}`,
+    `- Lifestyle Score: ${row.lifestyle_score != null ? `${row.lifestyle_score}/21` : "-"}`,
+    `- Existing Health Conditions: ${row.existing_health_conditions || "-"}`,
+    `- Current Symptoms: ${row.current_symptoms || "-"}`,
+    `- Additional Notes: ${row.additional_notes || "-"}`,
+    "",
+    "LIFESTYLE ASSESSMENT ANSWERS (IN ORDER)",
+  ];
+
+  LIFESTYLE_QUESTIONS.forEach((question, index) => {
+    const hasAnswers = answers.length === 21;
+    const value = hasAnswers ? (answers[index] ? 1 : 0) : null;
+    const status = value === null ? "Not recorded" : ANSWER_STATUS_LABEL[getAnswerStatus(index, value)];
+    lines.push(`${index + 1}. ${question.en} — Answer: ${value === null ? "-" : value ? "Yes" : "No"} — ${status}`);
+  });
+
+  lines.push("", "GENERATED REPORT", "", row.report_text || "-");
+  return lines.join("\n");
 }
 
 async function adminApiFetch(path: string, init: RequestInit = {}) {
@@ -185,6 +234,7 @@ export default function AdminHealthScreeningsPage() {
             <a href="/admin/whatsapp" className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">WhatsApp Dashboard</a>
             <button onClick={load} className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">Refresh</button>
             <button onClick={exportCsv} className="rounded-xl bg-[#173F35] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Export CSV</button>
+            <button onClick={() => window.print()} className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">Print report</button>
             <button onClick={signOut} className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">Sign out</button>
           </div>
         </div>
@@ -273,15 +323,24 @@ export default function AdminHealthScreeningsPage() {
 
         {selected && (
           <div className="mt-8 rounded-2xl border border-[#E5E8E1] bg-white p-5">
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D]">Health report</p>
-                <h3 className="text-xl font-semibold mt-1">{selected.patient?.full_name || "Unknown patient"} <span className="text-[#687A73] font-normal">({selected.patient?.patient_code || "-"})</span></h3>
-                <p className="text-sm text-[#687A73] mt-1">{selected.patient?.mobile_number || "-"} · {fmt(selected.created_at)}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D]">Full health report</p>
+                <h3 className="text-xl font-semibold mt-1">
+                  {selected.patient?.full_name || "Unknown patient"}{" "}
+                  <span className="text-[#687A73] font-normal">({selected.patient?.patient_code || "-"})</span>
+                </h3>
+                <p className="text-sm text-[#687A73] mt-1">
+                  {selected.patient?.mobile_number || "-"} · Age {selected.patient?.age ?? "-"} / {selected.patient?.gender || "-"} · {fmt(selected.created_at)}
+                </p>
               </div>
-              <button onClick={() => setSelected(null)} className="rounded-lg border border-[#D9DED7] px-3 py-2 text-sm">Close</button>
+              <div className="flex gap-2">
+                <button onClick={() => window.print()} className="rounded-lg border border-[#D9DED7] px-3 py-2 text-sm">Print full report</button>
+                <button onClick={() => setSelected(null)} className="rounded-lg border border-[#D9DED7] px-3 py-2 text-sm">Close</button>
+              </div>
             </div>
-            <div className="mt-5 grid gap-6 lg:grid-cols-2">
+
+            <div className="mt-5 grid gap-6 xl:grid-cols-[320px_1fr]">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <Info label="Location" value={selected.patient?.location || "-"} />
                 <Info label="Source" value={selected.patient?.registration_source || "-"} />
@@ -295,9 +354,58 @@ export default function AdminHealthScreeningsPage() {
                 <div className="col-span-2"><Info label="Symptoms" value={selected.current_symptoms || "-"} /></div>
                 <div className="col-span-2"><Info label="Notes" value={selected.additional_notes || "-"} /></div>
               </div>
+
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D] mb-2">Report text (WhatsApp format)</p>
-                <textarea readOnly value={selected.report_text || ""} className="min-h-[320px] w-full rounded-xl border border-[#D9DED7] bg-[#FCFCFA] p-3 font-mono text-xs leading-5 text-[#173F35]" />
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D] mb-2">
+                    Assessment answers (1–21, in order)
+                  </p>
+                  <p className="text-xs text-[#687A73]">Submitted: {fmt(selected.created_at)}</p>
+                </div>
+                <div className="max-h-[420px] overflow-auto border border-[#E5E8E1] rounded-xl">
+                  <table className="min-w-full text-sm">
+                    <thead className="sticky top-0 bg-[#F7F8F4] text-left text-[#687A73]">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">#</th>
+                        <th className="px-3 py-2 font-medium">Question</th>
+                        <th className="px-3 py-2 font-medium">Answer</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {LIFESTYLE_QUESTIONS.map((question, index) => {
+                        const hasAnswers = selected.lifestyle_answers?.length === 21;
+                        const value = hasAnswers ? (selected.lifestyle_answers?.[index] ? 1 : 0) : null;
+                        const status = value === null ? null : getAnswerStatus(index, value);
+                        return (
+                          <tr key={question.en} className="border-t border-[#EDF0EA] align-top">
+                            <td className="px-3 py-2 font-medium text-[#687A73]">{index + 1}</td>
+                            <td className="px-3 py-2">{question.en}</td>
+                            <td className="px-3 py-2 whitespace-nowrap font-medium">{value === null ? "-" : value ? "Yes" : "No"}</td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              {status ? (
+                                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${status === "green" ? "bg-green-100 text-green-800" : status === "yellow" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}>
+                                  {ANSWER_STATUS_LABEL[status]}
+                                </span>
+                              ) : (
+                                <span className="text-[#687A73]">Not recorded</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D] mt-5 mb-2">
+                  Complete report in one view
+                </p>
+                <textarea
+                  readOnly
+                  value={buildFullReport(selected)}
+                  className="min-h-[520px] w-full rounded-xl border border-[#D9DED7] bg-[#FCFCFA] p-3 font-mono text-xs leading-5 text-[#173F35]"
+                />
               </div>
             </div>
           </div>

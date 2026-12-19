@@ -413,6 +413,7 @@ type RecordJoinRow = {
   current_symptoms: string | null;
   additional_notes: string | null;
   lifestyle_score: number | null;
+  lifestyle_answers: number[] | string | null;
   report_text: string;
   created_at: string;
   patients: PatientJoin | PatientJoin[] | null;
@@ -421,6 +422,19 @@ type RecordJoinRow = {
 function normalizePatient(p: RecordJoinRow["patients"]): PatientJoin | null {
   if (!p) return null;
   return Array.isArray(p) ? (p[0] ?? null) : p;
+}
+
+function normalizeAnswers(value: RecordJoinRow["lifestyle_answers"]): number[] | null {
+  if (Array.isArray(value)) return value.map((v) => (Number(v) ? 1 : 0));
+  if (typeof value === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.map((v) => (Number(v) ? 1 : 0)) : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 export async function GET(request: NextRequest) {
@@ -457,7 +471,7 @@ export async function GET(request: NextRequest) {
     let query = supabase
       .from("health_records")
       .select(
-        "id, systolic_bp, diastolic_bp, heart_rate, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_score, report_text, created_at, patients!inner(id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at)",
+        "id, systolic_bp, diastolic_bp, heart_rate, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_score, lifestyle_answers, report_text, created_at, patients!inner(id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at)",
         { count: "exact" },
       )
       .order(sortSpec.column, { ascending: order === "asc", foreignTable: sortSpec.foreignTable })
@@ -494,6 +508,7 @@ export async function GET(request: NextRequest) {
       current_symptoms: r.current_symptoms,
       additional_notes: r.additional_notes,
       lifestyle_score: r.lifestyle_score,
+      lifestyle_answers: normalizeAnswers(r.lifestyle_answers),
       report_text: r.report_text,
       patient: normalizePatient(r.patients),
     }));
@@ -501,7 +516,7 @@ export async function GET(request: NextRequest) {
     if (format === "csv") {
       const header = [
         "Patient ID","Name","Mobile","Age","Gender","Location","Source","Report Date",
-        "Systolic BP","Diastolic BP","Heart Rate","Weight (kg)","Height (cm)","BMI","Blood Sugar","Lifestyle Score","Conditions","Symptoms","Notes",
+        "Systolic BP","Diastolic BP","Heart Rate","Weight (kg)","Height (cm)","BMI","Blood Sugar","Lifestyle Score","Lifestyle Answers","Conditions","Symptoms","Notes","Full Report",
       ];
       const escape = (v: unknown) => {
         const s = v === null || v === undefined ? "" : String(v);
@@ -513,7 +528,9 @@ export async function GET(request: NextRequest) {
           r.patient?.patient_code, r.patient?.full_name, r.patient?.mobile_number, r.patient?.age, r.patient?.gender,
           r.patient?.location, r.patient?.registration_source, r.created_at,
           r.systolic_bp, r.diastolic_bp, r.heart_rate, r.weight_kg, r.height_cm, r.bmi, r.blood_sugar,
-          r.lifestyle_score, r.existing_health_conditions, r.current_symptoms, r.additional_notes,
+          r.lifestyle_score,
+          (r.lifestyle_answers || []).map((v) => (v ? "Yes" : "No")).join(" | "),
+          r.existing_health_conditions, r.current_symptoms, r.additional_notes, r.report_text,
         ].map(escape).join(","));
       }
       return new NextResponse(lines.join("\n"), {
@@ -544,3 +561,4 @@ export async function GET(request: NextRequest) {
     return jsonError("Unable to load health screenings.", 500);
   }
 }
+
