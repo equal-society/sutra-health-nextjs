@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowser } from "@/lib/whatsapp-admin";
 import { getErrorMessage } from "@/lib/errors";
@@ -128,6 +128,7 @@ export default function AdminHealthScreeningsPage() {
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<RecordRow | null>(null);
+  const reportRef = useRef<HTMLDivElement | null>(null);
 
   const query = useMemo(() => {
     const p = new URLSearchParams();
@@ -170,6 +171,12 @@ export default function AdminHealthScreeningsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async load sets state for filter changes
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (selected && reportRef.current) {
+      reportRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [selected]);
 
   function applySearch() {
     setPage(1);
@@ -303,7 +310,7 @@ export default function AdminHealthScreeningsPage() {
                     <td className="px-3 py-2">{r.bmi ?? "-"}</td>
                     <td className="px-3 py-2">{r.lifestyle_score != null ? `${r.lifestyle_score}/21` : "-"}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{fmt(r.created_at)}</td>
-                    <td className="px-3 py-2"><button onClick={() => setSelected(r)} className="text-[#173F35] font-medium underline underline-offset-2">View</button></td>
+                    <td className="px-3 py-2"><button type="button" onClick={() => setSelected(r)} title={`View full report for ${r.patient?.full_name || r.patient?.patient_code || "this patient"}`} className="rounded-lg bg-[#173F35] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90">View</button></td>
                   </tr>
                 ))}
                 {!loading && rows.length === 0 && <tr><td colSpan={11} className="px-3 py-8 text-center text-[#687A73]">No records found.</td></tr>}
@@ -322,7 +329,7 @@ export default function AdminHealthScreeningsPage() {
         </div>
 
         {selected && (
-          <div className="mt-8 rounded-2xl border border-[#E5E8E1] bg-white p-5">
+          <div ref={reportRef} className="mt-8 scroll-mt-24 rounded-2xl border border-[#E5E8E1] bg-white p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D]">Full health report</p>
