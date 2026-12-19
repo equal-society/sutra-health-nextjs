@@ -1,6 +1,7 @@
 export type ReportLanguage = "en" | "hi";
 
 export type ScaleStatus = "green" | "yellow" | "red";
+export type BandStatus = "red" | "orange" | "yellow";
 
 /*
  * Questions 0-6 are habits to avoid: answering "No" is the healthy choice.
@@ -113,14 +114,14 @@ const COPY = {
 
 const BAND = {
   en: {
-    green: "Strong lifestyle habits",
-    yellow: "Building better habits",
-    red: "Needs attention",
+    orange: "Low",
+    yellow: "Aspirational",
+    red: "Very low",
   },
   hi: {
-    green: "मज़बूत जीवनशैली आदतें",
-    yellow: "बेहतर आदतें बनाते हुए",
-    red: "ध्यान देने की आवश्यकता",
+    orange: "कम",
+    yellow: "आदर्श",
+    red: "बहुत कम",
   },
 } as const;
 
@@ -138,10 +139,10 @@ export function countScales(answers: number[]) {
   return counts;
 }
 
-export function getScoreBand(score: number, language: ReportLanguage) {
-  if (score >= 15) return { status: "green" as const, label: BAND[language].green };
-  if (score >= 8) return { status: "yellow" as const, label: BAND[language].yellow };
-  return { status: "red" as const, label: BAND[language].red };
+export function getScoreBand(score: number, language: ReportLanguage): { status: BandStatus; label: string } {
+  if (score >= 14) return { status: "yellow", label: BAND[language].yellow };
+  if (score >= 7) return { status: "orange", label: BAND[language].orange };
+  return { status: "red", label: BAND[language].red };
 }
 
 export function getWelcomeTitle(language: ReportLanguage) {
@@ -164,7 +165,7 @@ export function getLifestyleReportLines(
   const score = values.reduce<number>((sum, value) => sum + value, 0);
   const band = getScoreBand(score, language);
   const text = COPY[language];
-  const emoji = { green: "🟢", yellow: "🟡", red: "🔴" };
+  const emoji = { green: "🟢", orange: "🟠", yellow: "🟡", red: "🔴" };
 
   const focus = values
     .map((value, index) => ({ index, status: getAnswerStatus(index, value) }))

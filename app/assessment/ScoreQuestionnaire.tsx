@@ -4,13 +4,12 @@ import Container from "@/components/shared/Container";
 import { getErrorMessage } from "@/lib/errors";
 import Link from "next/link";
 import {
-  getAnswerStatus,
   getLifestyleReportLines,
   getScoreBand,
   getWelcomeMessage,
   getWelcomeTitle,
+  type BandStatus,
   type ReportLanguage,
-  type ScaleStatus,
 } from "@/lib/lifestyle-report";
 import { LIFESTYLE_QUESTIONS } from "@/lib/lifestyle-questions";
 import { Languages } from "lucide-react";
@@ -83,14 +82,7 @@ const HI: Record<string, string> = {
   "BMI: {category}": "BMI: {category}",
   "Lifestyle assessment (21 questions)": "जीवनशैली मूल्यांकन (21 प्रश्न)",
   "Choose Yes or No based on your usual routine. Do you consume/ practice?": "अपनी सामान्य दिनचर्या के आधार पर हाँ या नहीं चुनें। क्या आप इसे खाते/पीते या अभ्यास करते हैं?",
-  "Current lifestyle score": "वर्तमान जीवनशैली स्कोर",
   "Overall lifestyle score": "कुल जीवनशैली स्कोर",
-  "Good habit": "अच्छी आदत",
-  "Moderate risk": "मध्यम जोखिम",
-  "High priority": "प्राथमिकता वाला",
-  "Strong lifestyle habits": "मज़बूत जीवनशैली आदतें",
-  "Building better habits": "बेहतर आदतें बनाते हुए",
-  "Needs attention": "ध्यान देने की आवश्यकता",
   "Welcome to a healthier you!": "एक स्वस्थ आप की ओर स्वागत है!",
   "Small, steady steps make the biggest difference. We are glad you took this first step — keep going, and our team is here to support you whenever you are ready.": "छोटे, निरंतर कदम सबसे बड़ा अंतर लाते हैं। हमें खुशी है कि आपने यह पहला कदम उठाया — आगे बढ़ते रहें, और जब भी आप तैयार हों हमारी टीम आपके साथ है।",
   "Book a consultation": "परामर्श बुक करें",
@@ -188,27 +180,9 @@ function categoryBp(sys: number, dia: number) {
 }
 function categoryPulse(v: number) { if (v < 60) return "Low pulse"; if (v <= 100) return "Normal"; return "High pulse"; }
 
-const STATUS_STYLE: Record<ScaleStatus, { row: string; pill: string; label: string }> = {
-  green: {
-    row: "border-emerald-200 bg-emerald-50/70",
-    pill: "border-emerald-300 bg-emerald-100 text-emerald-800",
-    label: "Good habit",
-  },
-  yellow: {
-    row: "border-amber-200 bg-amber-50/70",
-    pill: "border-amber-300 bg-amber-100 text-amber-900",
-    label: "Moderate risk",
-  },
-  red: {
-    row: "border-red-200 bg-red-50/70",
-    pill: "border-red-300 bg-red-100 text-red-800",
-    label: "High priority",
-  },
-};
-
-const BAND_STYLE: Record<ScaleStatus, string> = {
-  green: "border-emerald-300 bg-emerald-50 text-emerald-800",
-  yellow: "border-amber-300 bg-amber-50 text-amber-900",
+const BAND_STYLE: Record<BandStatus, string> = {
+  orange: "border-orange-300 bg-orange-50 text-orange-800",
+  yellow: "border-yellow-300 bg-yellow-50 text-yellow-800",
   red: "border-red-300 bg-red-50 text-red-800",
 };
 
@@ -472,10 +446,8 @@ export default function ScoreQuestionnaire() {
                       {LIFESTYLE_QUESTIONS.map((q, index) => {
                         const yesValue = index < 7 ? 0 : 1; const noValue = index < 7 ? 1 : 0;
                         const qText = language === "hi" ? q.hi : q.en;
-                        const status = getAnswerStatus(index, answers[index]);
-                        const style = STATUS_STYLE[status];
                         return (
-                          <fieldset key={index} className={`grid gap-4 border px-4 py-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center ${style.row}`}>
+                          <fieldset key={index} className="grid gap-4 border border-[var(--sutra-border-strong)] px-4 py-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center">
                             <legend className="sr-only">{t("Question {n}", { n: index + 1 })}</legend>
                             <div className="grid grid-cols-[30px_minmax(0,1fr)] gap-3">
                               <span className="pt-0.5 font-[var(--font-serif)] text-sm text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
