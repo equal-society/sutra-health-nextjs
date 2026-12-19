@@ -302,13 +302,13 @@ export default function ScoreQuestionnaire() {
   if (ageN === null) errors.age = t("Age is required.");
   else if (ageN < 1 || ageN > 120) errors.age = t("Age must be between 1 and 120.");
   if (!form.gender) errors.gender = t("Please select a gender.");
-  if (systolic !== null && (systolic < 70 || systolic > 250)) errors.systolicBp = t("Systolic BP must be 70â€“250 mmHg.");
-  if (diastolic !== null && (diastolic < 40 || diastolic > 150)) errors.diastolicBp = t("Diastolic BP must be 40â€“150 mmHg.");
+  if (systolic !== null && (systolic < 70 || systolic > 250)) errors.systolicBp = t("Systolic BP must be 70–250 mmHg.");
+  if (diastolic !== null && (diastolic < 40 || diastolic > 150)) errors.diastolicBp = t("Diastolic BP must be 40–150 mmHg.");
   if ((form.systolicBp.trim() && !form.diastolicBp.trim()) || (!form.systolicBp.trim() && form.diastolicBp.trim())) errors.diastolicBp = errors.diastolicBp || t("Enter both systolic and diastolic BP.");
   if (systolic !== null && diastolic !== null && systolic <= diastolic) errors.diastolicBp = t("Systolic should be higher than diastolic.");
-  if (pulse !== null && (pulse < 30 || pulse > 220)) errors.heartRate = t("Heart rate must be 30â€“220 BPM.");
-  if (weight !== null && (weight < 10 || weight > 300)) errors.weightKg = t("Weight must be 10â€“300 kg.");
-  if (height !== null && (height < 50 || height > 250)) errors.heightCm = t("Height must be 50â€“250 cm.");
+  if (pulse !== null && (pulse < 30 || pulse > 220)) errors.heartRate = t("Heart rate must be 30–220 BPM.");
+  if (weight !== null && (weight < 10 || weight > 300)) errors.weightKg = t("Weight must be 10–300 kg.");
+  if (height !== null && (height < 50 || height > 250)) errors.heightCm = t("Height must be 50–250 cm.");
   if (!form.consentGiven) errors.consentGiven = t("Consent is required to save and share your report.");
 
   function canGoNext(current: Step) {
@@ -387,7 +387,7 @@ export default function ScoreQuestionnaire() {
         <span className="flex items-center gap-1.5">
           <span className={language === "en" ? "font-bold text-[var(--sutra-teal)]" : "text-[var(--sutra-muted)]"}>English</span>
           <span aria-hidden="true" className="text-[var(--sutra-muted)]">/</span>
-          <span className={language === "hi" ? "font-bold text-[var(--sutra-teal)]" : "text-[var(--sutra-muted)]"}>?????</span>
+          <span className={language === "hi" ? "font-bold text-[var(--sutra-teal)]" : "text-[var(--sutra-muted)]"}>हिंदी</span>
         </span>
       </button>
 
@@ -451,7 +451,7 @@ export default function ScoreQuestionnaire() {
                       <Field label={t("Heart rate (BPM)")} id="heartRate" error={touched.heartRate ? errors.heartRate : undefined}><input id="heartRate" type="number" inputMode="numeric" min={30} max={220} value={form.heartRate} onChange={(e) => setField("heartRate", e.target.value)} onBlur={() => touch("heartRate")} className={inputClass(!!(touched.heartRate && errors.heartRate))} placeholder={t("e.g. 72")} /></Field>
                       <Field label={t("Weight (kg)")} id="weightKg" error={touched.weightKg ? errors.weightKg : undefined}><input id="weightKg" type="number" inputMode="decimal" step="0.1" min={10} max={300} value={form.weightKg} onChange={(e) => setField("weightKg", e.target.value)} onBlur={() => touch("weightKg")} className={inputClass(!!(touched.weightKg && errors.weightKg))} placeholder={t("e.g. 65")} /></Field>
                       <Field label={t("Height (cm)")} id="heightCm" error={touched.heightCm ? errors.heightCm : undefined}><input id="heightCm" type="number" inputMode="decimal" step="0.1" min={50} max={250} value={form.heightCm} onChange={(e) => setField("heightCm", e.target.value)} onBlur={() => touch("heightCm")} className={inputClass(!!(touched.heightCm && errors.heightCm))} placeholder={t("e.g. 170")} /></Field>
-                      <Field label={t("BMI (auto-calculated)")} id="bmi"><input id="bmi" readOnly value={bmi === null ? "â€”" : bmi.toFixed(2)} className="mt-2 h-12 w-full border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] px-4 font-[var(--font-serif)] text-xl text-[var(--sutra-teal)] outline-none" /></Field>
+                      <Field label={t("BMI (auto-calculated)")} id="bmi"><input id="bmi" readOnly value={bmi === null ? "—" : bmi.toFixed(2)} className="mt-2 h-12 w-full border border-[var(--sutra-border-strong)] bg-[var(--sutra-pale-sage)] px-4 font-[var(--font-serif)] text-xl text-[var(--sutra-teal)] outline-none" /></Field>
                     </div>
                     <div className="mt-6 flex flex-wrap gap-2 text-xs">{bpCategory && <Badge label={t("BP: {category}", { category: t(bpCategory) })} />}{pulseCategory && <Badge label={t("Pulse: {category}", { category: t(pulseCategory) })} />}{bmiCategory && <Badge label={t("BMI: {category}", { category: t(bmiCategory) })} />}</div>
                   </div>
@@ -564,7 +564,7 @@ export default function ScoreQuestionnaire() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">{t("Complete health report")}</p>
                     <textarea readOnly value={result.reportText} className="mt-3 min-h-[420px] w-full rounded-none border border-[var(--sutra-border-strong)] bg-[#FCFCFA] p-4 font-mono text-[13px] leading-6 text-[var(--sutra-ink)] outline-none" aria-label={t("Health report text")} />
-                    <p className="mt-3 text-xs leading-5 text-[var(--sutra-muted)]">{t("Review the message before sending. WhatsApp will open the Sutra Health chat with this report pre-filled â€” you must press Send yourself.")}</p>
+                    <p className="mt-3 text-xs leading-5 text-[var(--sutra-muted)]">{t("Review the message before sending. WhatsApp will open the Sutra Health chat with this report pre-filled — you must press Send yourself.")}</p>
                   </div>
                   <div className="space-y-3">
                     <button type="button" onClick={handleWhatsAppShare} className="inline-flex min-h-12 w-full items-center justify-center bg-[#1F8F5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#18734C]">{t("Share on WhatsApp")}</button>
