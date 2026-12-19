@@ -400,7 +400,7 @@ export default function ScoreQuestionnaire() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/75">{t("Health screening & lifestyle assessment")}</p>
             <h1 id="assessment-title" className="mt-5 max-w-4xl font-[var(--font-serif)] text-[40px] font-medium leading-[1.02] tracking-[-0.04em] text-white sm:text-6xl">{t("Your Health Report, made simple")}</h1>
             <p className="mt-6 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">{t("Fill in your details, answer 21 quick lifestyle questions, and get a complete health report you can save and share on WhatsApp.")}</p>
-            <a href="#assessment-flow" className="mt-8 inline-flex min-h-12 items-center bg-[#F7F5EF] px-6 text-sm font-semibold text-[#17413D] transition-colors hover:bg-white">{t("Start")} <span aria-hidden="true" className="ml-3">â†’</span></a>
+            <a href="#assessment-flow" className="mt-8 inline-flex min-h-12 items-center bg-[#F7F5EF] px-6 text-sm font-semibold text-[#17413D] transition-colors hover:bg-white">{t("Start")} <span aria-hidden="true" className="ml-3">→</span></a>
           </div>
         </Container>
       </section>
@@ -539,7 +539,7 @@ export default function ScoreQuestionnaire() {
                 <div className="mt-8 flex flex-col gap-3 border-t border-[var(--sutra-border)] pt-6 sm:flex-row sm:items-center sm:justify-between">
                   <button type="button" onClick={goBack} disabled={step === 1 || submitting} className="inline-flex min-h-11 items-center justify-center border border-[var(--sutra-border-strong)] px-5 py-3 text-sm font-medium text-[var(--sutra-ink)] disabled:opacity-40">{t("Back")}</button>
                   {step < 4 ? (
-                    <button type="button" onClick={goNext} className="inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--sutra-teal-hover)]">{t("Continue")} <span aria-hidden="true" className="ml-2">â†’</span></button>
+                    <button type="button" onClick={goNext} className="inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--sutra-teal-hover)]">{t("Continue")} <span aria-hidden="true" className="ml-2">→</span></button>
                   ) : (
                     <button type="button" onClick={handleSubmit} disabled={submitting} className="inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--sutra-teal-hover)] disabled:opacity-60">{submitting ? t("Saving report...") : t("Save & generate report")}</button>
                   )}
@@ -582,7 +582,7 @@ export default function ScoreQuestionnaire() {
                   <p className="mt-2 text-sm leading-6 text-emerald-900">{t(getWelcomeMessage(language))}</p>
                   <Link href="/book-appointment" className="mt-4 inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)]">
                     {t("Book a consultation")}
-                    <span aria-hidden="true" className="ml-2">â†’</span>
+                    <span aria-hidden="true" className="ml-2">→</span>
                   </Link>
                 </div>
               </div>
