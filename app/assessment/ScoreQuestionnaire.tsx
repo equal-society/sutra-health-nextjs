@@ -82,7 +82,7 @@ const HI: Record<string, string> = {
   "Pulse: {category}": "नाड़ी: {category}",
   "BMI: {category}": "BMI: {category}",
   "Lifestyle assessment (21 questions)": "जीवनशैली मूल्यांकन (21 प्रश्न)",
-  "Choose Yes or No based on your usual routine. Your score updates automatically.": "अपनी सामान्य दिनचर्या के आधार पर हाँ या नहीं चुनें। आपका स्कोर स्वतः अपडेट होता है।",
+  "Choose Yes or No based on your usual routine. Do you consume/ practice?": "अपनी सामान्य दिनचर्या के आधार पर हाँ या नहीं चुनें। क्या आप इसे खाते/पीते या अभ्यास करते हैं?",
   "Current lifestyle score": "वर्तमान जीवनशैली स्कोर",
   "Overall lifestyle score": "कुल जीवनशैली स्कोर",
   "Good habit": "अच्छी आदत",
@@ -461,7 +461,7 @@ export default function ScoreQuestionnaire() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">{t("Step {n} of 4", { n: 3 })}</p>
                     <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">{t("Lifestyle assessment (21 questions)")}</h2>
-                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">{t("Choose Yes or No based on your usual routine. Your score updates automatically.")}</p>
+                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">{t("Choose Yes or No based on your usual routine. Do you consume/ practice?")}</p>
                     <div className={`mt-6 flex flex-wrap items-center justify-between gap-3 border px-4 py-3 ${BAND_STYLE[lifestyleBand.status]}`}>
                       <div>
                         <p className="text-sm font-medium">{t(lifestyleBand.label)}</p>
