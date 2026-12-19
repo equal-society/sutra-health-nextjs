@@ -23,7 +23,7 @@ export default function AdminWhatsAppLoginPage() {
         password,
       });
       if (err) throw err;
-      router.push("/admin/whatsapp");
+      router.push("/admin/health-screenings");
       router.refresh();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Login failed."));
@@ -36,9 +36,9 @@ export default function AdminWhatsAppLoginPage() {
     <main className="min-h-screen bg-[#FAF8F1] flex items-center justify-center p-6">
       <div className="w-full max-w-md bg-white rounded-2xl border border-gray-200 p-8 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#65736D]">Admin</p>
-        <h1 className="mt-2 text-2xl font-bold text-[#173F35]">WhatsApp Dashboard Login</h1>
+        <h1 className="mt-2 text-2xl font-bold text-[#173F35]">Admin Dashboard Login</h1>
         <p className="text-sm text-gray-500 mt-2 mb-8">
-          Sign in with the Supabase Auth user allowed in backend <code>ADMIN_EMAILS</code>.
+          Sign in with the Supabase Auth user allowed in server <code>ADMIN_EMAILS</code>. You will be taken to the health screening records dashboard.
         </p>
 
         <form onSubmit={handleLogin} className="space-y-5">

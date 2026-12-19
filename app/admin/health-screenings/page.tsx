@@ -137,6 +137,12 @@ export default function AdminHealthScreeningsPage() {
     setPage(1);
   }
 
+  async function signOut() {
+    const supabase = getSupabaseBrowser();
+    await supabase.auth.signOut();
+    router.replace("/admin/whatsapp/login");
+  }
+
   async function exportCsv() {
     try {
       const supabase = getSupabaseBrowser();
@@ -175,9 +181,11 @@ export default function AdminHealthScreeningsPage() {
             <h1 className="text-2xl font-bold">Health Screening Records</h1>
             <p className="text-sm text-[#687A73] mt-1">Patient registrations and health reports saved from the assessment form.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <a href="/admin/whatsapp" className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">WhatsApp Dashboard</a>
             <button onClick={load} className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">Refresh</button>
             <button onClick={exportCsv} className="rounded-xl bg-[#173F35] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Export CSV</button>
+            <button onClick={signOut} className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">Sign out</button>
           </div>
         </div>
       </header>

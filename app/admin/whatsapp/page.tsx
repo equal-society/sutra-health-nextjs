@@ -128,7 +128,8 @@ export default function AdminWhatsAppDashboard() {
             <h1 className="text-2xl font-bold">WhatsApp Customers</h1>
             <p className="text-sm text-[#687A73] mt-1">Numbers and messages captured from WhatsApp webhooks.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <a href="/admin/health-screenings" className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">Health Screening Records</a>
             <button onClick={load} className="rounded-xl border border-[#D9DED7] px-4 py-2 text-sm font-medium hover:bg-[#F1F4ED]">Refresh</button>
             <button onClick={signOut} className="rounded-xl bg-[#173F35] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Sign out</button>
           </div>
