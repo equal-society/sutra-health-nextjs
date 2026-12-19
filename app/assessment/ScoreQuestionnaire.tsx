@@ -464,8 +464,7 @@ export default function ScoreQuestionnaire() {
                     <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">{t("Choose Yes or No based on your usual routine. Your score updates automatically.")}</p>
                     <div className={`mt-6 flex flex-wrap items-center justify-between gap-3 border px-4 py-3 ${BAND_STYLE[lifestyleBand.status]}`}>
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.12em]">{t("Current lifestyle score")}</p>
-                        <p className="mt-1 text-sm font-medium">{t(lifestyleBand.label)}</p>
+                        <p className="text-sm font-medium">{t(lifestyleBand.label)}</p>
                       </div>
                       <span className="font-[var(--font-serif)] text-3xl">{lifestyleScore}<span className="text-base opacity-70"> / 21</span></span>
                     </div>
@@ -482,7 +481,6 @@ export default function ScoreQuestionnaire() {
                               <span className="pt-0.5 font-[var(--font-serif)] text-sm text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
                               <div>
                                 <p className="text-sm font-medium leading-6 text-[var(--sutra-ink)]">{qText}</p>
-                                <span className={`mt-2 inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${style.pill}`}>{t(style.label)}</span>
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
