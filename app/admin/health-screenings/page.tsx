@@ -1,24 +1,83 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { adminFetch, getSupabaseBrowser } from "@/lib/whatsapp-admin";
+import { getSupabaseBrowser } from "@/lib/whatsapp-admin";
 import { getErrorMessage } from "@/lib/errors";
 
-type Patient = { patient_code: string; full_name: string; mobile_number: string; age: number; gender: string; location?: string | null; registration_source: string; };
-type RecordRow = { id: string; created_at: string; systolic_bp: number | null; diastolic_bp: number | null; heart_rate: number | null; weight_kg: number | null; height_cm: number | null; bmi: number | null; blood_sugar: string | null; existing_health_conditions: string | null; current_symptoms: string | null; additional_notes: string | null; lifestyle_score: number | null; report_text: string; patient: Patient; };
+type Patient = {
+  patient_code: string;
+  full_name: string;
+  mobile_number: string;
+  age: number;
+  gender: string;
+  location?: string | null;
+  registration_source: string;
+};
 
-function fmt(v?: string | null) { if (!v) return "-"; const d = new Date(v); return Number.isNaN(d.getTime()) ? v : d.toLocaleString("en-IN"); }
+type RecordRow = {
+  id: string;
+  created_at: string;
+  systolic_bp: number | null;
+  diastolic_bp: number | null;
+  heart_rate: number | null;
+  weight_kg: number | null;
+  height_cm: number | null;
+  bmi: number | null;
+  blood_sugar: string | null;
+  existing_health_conditions: string | null;
+  current_symptoms: string | null;
+  additional_notes: string | null;
+  lifestyle_score: number | null;
+  report_text: string;
+  patient: Patient | null;
+};
+
+type Pagination = { page: number; limit: number; total: number; totalPages: number };
+
+function fmt(v?: string | null) {
+  if (!v) return "-";
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? v : d.toLocaleString("en-IN");
+}
+
+function fmtBp(s: number | null, d: number | null) {
+  if (s == null && d == null) return "-";
+  return `${s ?? "-"}/${d ?? "-"} mmHg`;
+}
+
+async function adminApiFetch(path: string, init: RequestInit = {}) {
+  const supabase = getSupabaseBrowser();
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Not signed in.");
+
+  const headers = new Headers(init.headers || {});
+  headers.set("Authorization", `Bearer ${token}`);
+  if (!headers.has("Content-Type") && init.body) headers.set("Content-Type", "application/json");
+
+  const res = await fetch(path, { ...init, headers, cache: "no-store" });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || json?.success === false) {
+    throw new Error(json?.error || `Request failed (${res.status})`);
+  }
+  return json;
+}
 
 export default function AdminHealthScreeningsPage() {
   const router = useRouter();
   const [rows, setRows] = useState<RecordRow[]>([]);
+  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 25, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [source, setSource] = useState("");
+  const [sort, setSort] = useState("created_at");
+  const [order, setOrder] = useState<"asc" | "desc">("desc");
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<RecordRow | null>(null);
 
   const query = useMemo(() => {
@@ -27,49 +86,85 @@ export default function AdminHealthScreeningsPage() {
     if (from) p.set("from", from);
     if (to) p.set("to", to);
     if (source) p.set("source", source);
-    p.set("limit", "100");
+    p.set("sort", sort);
+    p.set("order", order);
+    p.set("page", String(page));
+    p.set("limit", "25");
     return p.toString();
-  }, [search, from, to, source]);
+  }, [search, from, to, source, sort, order, page]);
 
   const load = useCallback(async () => {
-    setLoading(true); setError("");
+    setLoading(true);
+    setError("");
     try {
       const supabase = getSupabaseBrowser();
       const { data } = await supabase.auth.getSession();
-      if (!data.session) { router.replace("/admin/whatsapp/login"); return; }
-      const res = await adminFetch(`/api/health-screenings?${query}`);
+      if (!data.session) {
+        router.replace("/admin/whatsapp/login");
+        return;
+      }
+      const res = await adminApiFetch(`/api/health-screenings?${query}`);
       setRows(res.records || []);
+      setPagination(res.pagination || { page: 1, limit: 25, total: 0, totalPages: 1 });
     } catch (err: unknown) {
       const msg = getErrorMessage(err, "Failed to load records.");
       setError(msg);
-      if (msg.toLowerCase().includes("not signed in")) router.replace("/admin/whatsapp/login");
-    } finally { setLoading(false); }
+      if (msg.toLowerCase().includes("not signed in") || msg.toLowerCase().includes("invalid or expired session")) {
+        router.replace("/admin/whatsapp/login");
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [query, router]);
 
   useEffect(() => {
-    // Reload whenever the filters change.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async load sets state for filter changes
     load();
   }, [load]);
 
+  function applySearch() {
+    setPage(1);
+    setSearch(searchInput);
+  }
+
+  function toggleSort(next: string) {
+    if (sort === next) {
+      setOrder((o) => (o === "asc" ? "desc" : "asc"));
+    } else {
+      setSort(next);
+      setOrder(next === "created_at" ? "desc" : "asc");
+    }
+    setPage(1);
+  }
+
   async function exportCsv() {
     try {
-      const backend = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/$/, "");
       const supabase = getSupabaseBrowser();
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      if (!token || !backend) throw new Error("Not signed in.");
-      const res = await fetch(`${backend}/api/health-screenings?${query}&format=csv`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error("Export failed.");
+      if (!token) throw new Error("Not signed in.");
+      const res = await fetch(`/api/health-screenings?${query}&format=csv`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error(j?.error || "Export failed.");
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = "health-screenings.csv"; a.click();
+      a.href = url;
+      a.download = "health-screenings.csv";
+      a.click();
       URL.revokeObjectURL(url);
-    } catch (err: unknown) { setError(getErrorMessage(err, "Export failed.")); }
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Export failed."));
+    }
   }
 
   const todayCount = rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length;
+  const sortMark = (key: string) => (sort === key ? (order === "asc" ? " ↑" : " ↓") : "");
 
   return (
     <main className="min-h-screen bg-[#FAF8F1] text-[#173F35]">
@@ -91,9 +186,9 @@ export default function AdminHealthScreeningsPage() {
         {error && <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Stat label="Total registrations" value={loading ? "…" : rows.length} />
-          <Stat label="Today's registrations" value={loading ? "…" : todayCount} />
-          <Stat label="Showing (filtered)" value={loading ? "…" : rows.length} />
+          <Stat label="Total registrations" value={loading ? "…" : pagination.total} />
+          <Stat label="Today's (this page)" value={loading ? "…" : todayCount} />
+          <Stat label="Showing" value={loading ? "…" : rows.length} />
         </div>
 
         <div className="mt-8 rounded-2xl border border-[#E5E8E1] bg-white p-4 sm:p-5">
@@ -102,15 +197,21 @@ export default function AdminHealthScreeningsPage() {
               <h2 className="text-lg font-semibold">Patients</h2>
               <p className="text-sm text-[#687A73]">Search by name, mobile number, or Patient ID.</p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <label className="text-sm"><span className="block text-[#687A73] mb-1">Search</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name / mobile / HLT-..." className="h-10 w-full sm:w-56 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]" /></label>
+            <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+              <label className="text-sm">
+                <span className="block text-[#687A73] mb-1">Search</span>
+                <div className="flex gap-2">
+                  <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && applySearch()} placeholder="Name / mobile / HLT-..." className="h-10 w-full sm:w-56 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]" />
+                  <button onClick={applySearch} className="h-10 rounded-lg border border-[#D9DED7] px-3 text-sm hover:bg-[#F7F8F4]">Search</button>
+                </div>
+              </label>
               <label className="text-sm"><span className="block text-[#687A73] mb-1">Source</span>
-                <select value={source} onChange={(e) => setSource(e.target.value)} className="h-10 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]">
+                <select value={source} onChange={(e) => { setSource(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]">
                   <option value="">All</option><option value="website">Website</option><option value="home">Home</option><option value="chemist">Chemist</option><option value="clinic">Clinic</option>
                 </select>
               </label>
-              <label className="text-sm"><span className="block text-[#687A73] mb-1">From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]" /></label>
-              <label className="text-sm"><span className="block text-[#687A73] mb-1">To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]" /></label>
+              <label className="text-sm"><span className="block text-[#687A73] mb-1">From</span><input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]" /></label>
+              <label className="text-sm"><span className="block text-[#687A73] mb-1">To</span><input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#D9DED7] px-3 outline-none focus:border-[#173F35]" /></label>
             </div>
           </div>
 
@@ -118,35 +219,47 @@ export default function AdminHealthScreeningsPage() {
             <table className="min-w-full text-sm">
               <thead className="bg-[#F7F8F4] text-left text-[#687A73]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Patient ID</th>
-                  <th className="px-3 py-2 font-medium">Name</th>
-                  <th className="px-3 py-2 font-medium">Mobile</th>
+                  <th className="px-3 py-2 font-medium"><button onClick={() => toggleSort("patient_code")} className="hover:text-[#173F35]">Patient ID{sortMark("patient_code")}</button></th>
+                  <th className="px-3 py-2 font-medium"><button onClick={() => toggleSort("full_name")} className="hover:text-[#173F35]">Name{sortMark("full_name")}</button></th>
+                  <th className="px-3 py-2 font-medium"><button onClick={() => toggleSort("mobile_number")} className="hover:text-[#173F35]">Mobile{sortMark("mobile_number")}</button></th>
                   <th className="px-3 py-2 font-medium">Age/Gender</th>
-                  <th className="px-3 py-2 font-medium">BMI</th>
-                  <th className="px-3 py-2 font-medium">Score</th>
-                  <th className="px-3 py-2 font-medium">Source</th>
-                  <th className="px-3 py-2 font-medium">Date</th>
+                  <th className="px-3 py-2 font-medium">Location</th>
+                  <th className="px-3 py-2 font-medium">BP</th>
+                  <th className="px-3 py-2 font-medium">HR</th>
+                  <th className="px-3 py-2 font-medium"><button onClick={() => toggleSort("bmi")} className="hover:text-[#173F35]">BMI{sortMark("bmi")}</button></th>
+                  <th className="px-3 py-2 font-medium"><button onClick={() => toggleSort("lifestyle_score")} className="hover:text-[#173F35]">Score{sortMark("lifestyle_score")}</button></th>
+                  <th className="px-3 py-2 font-medium"><button onClick={() => toggleSort("created_at")} className="hover:text-[#173F35]">Date{sortMark("created_at")}</button></th>
                   <th className="px-3 py-2 font-medium">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-t border-[#EDF0EA]">
-                    <td className="px-3 py-2 font-medium text-[#173F35]">{r.patient?.patient_code}</td>
-                    <td className="px-3 py-2">{r.patient?.full_name}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{r.patient?.mobile_number}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{r.patient?.age} / {r.patient?.gender}</td>
+                    <td className="px-3 py-2 font-medium text-[#173F35]">{r.patient?.patient_code || "-"}</td>
+                    <td className="px-3 py-2">{r.patient?.full_name || "-"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{r.patient?.mobile_number || "-"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{r.patient ? `${r.patient.age} / ${r.patient.gender}` : "-"}</td>
+                    <td className="px-3 py-2">{r.patient?.location || "-"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{fmtBp(r.systolic_bp, r.diastolic_bp)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{r.heart_rate != null ? `${r.heart_rate} BPM` : "-"}</td>
                     <td className="px-3 py-2">{r.bmi ?? "-"}</td>
-                    <td className="px-3 py-2">{r.lifestyle_score ?? "-"}{r.lifestyle_score != null ? "/21" : ""}</td>
-                    <td className="px-3 py-2 capitalize">{r.patient?.registration_source}</td>
+                    <td className="px-3 py-2">{r.lifestyle_score != null ? `${r.lifestyle_score}/21` : "-"}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{fmt(r.created_at)}</td>
                     <td className="px-3 py-2"><button onClick={() => setSelected(r)} className="text-[#173F35] font-medium underline underline-offset-2">View</button></td>
                   </tr>
                 ))}
-                {!loading && rows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-[#687A73]">No records found.</td></tr>}
-                {loading && <tr><td colSpan={9} className="px-3 py-8 text-center text-[#687A73]">Loading…</td></tr>}
+                {!loading && rows.length === 0 && <tr><td colSpan={11} className="px-3 py-8 text-center text-[#687A73]">No records found.</td></tr>}
+                {loading && <tr><td colSpan={11} className="px-3 py-8 text-center text-[#687A73]">Loading…</td></tr>}
               </tbody>
             </table>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-3 text-sm text-[#687A73]">
+            <p>Page {pagination.page} of {pagination.totalPages} · {pagination.total} record(s)</p>
+            <div className="flex gap-2">
+              <button disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-[#D9DED7] px-3 py-1.5 disabled:opacity-40">Previous</button>
+              <button disabled={page >= pagination.totalPages || loading} onClick={() => setPage((p) => p + 1)} className="rounded-lg border border-[#D9DED7] px-3 py-1.5 disabled:opacity-40">Next</button>
+            </div>
           </div>
         </div>
 
@@ -155,20 +268,21 @@ export default function AdminHealthScreeningsPage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D]">Health report</p>
-                <h3 className="text-xl font-semibold mt-1">{selected.patient?.full_name} <span className="text-[#687A73] font-normal">({selected.patient?.patient_code})</span></h3>
-                <p className="text-sm text-[#687A73] mt-1">{selected.patient?.mobile_number} · {fmt(selected.created_at)}</p>
+                <h3 className="text-xl font-semibold mt-1">{selected.patient?.full_name || "Unknown patient"} <span className="text-[#687A73] font-normal">({selected.patient?.patient_code || "-"})</span></h3>
+                <p className="text-sm text-[#687A73] mt-1">{selected.patient?.mobile_number || "-"} · {fmt(selected.created_at)}</p>
               </div>
               <button onClick={() => setSelected(null)} className="rounded-lg border border-[#D9DED7] px-3 py-2 text-sm">Close</button>
             </div>
             <div className="mt-5 grid gap-6 lg:grid-cols-2">
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <Info label="BP" value={selected.systolic_bp != null ? `${selected.systolic_bp}/${selected.diastolic_bp ?? "-"} mmHg` : "-"} />
+                <Info label="Location" value={selected.patient?.location || "-"} />
+                <Info label="Source" value={selected.patient?.registration_source || "-"} />
+                <Info label="BP" value={fmtBp(selected.systolic_bp, selected.diastolic_bp)} />
                 <Info label="Heart rate" value={selected.heart_rate != null ? `${selected.heart_rate} BPM` : "-"} />
                 <Info label="Weight / Height" value={`${selected.weight_kg ?? "-"} kg / ${selected.height_cm ?? "-"} cm`} />
                 <Info label="BMI" value={selected.bmi ?? "-"} />
                 <Info label="Blood sugar" value={selected.blood_sugar || "-"} />
                 <Info label="Lifestyle score" value={selected.lifestyle_score != null ? `${selected.lifestyle_score}/21` : "-"} />
-                <Info label="Source" value={selected.patient?.registration_source || "-"} />
                 <div className="col-span-2"><Info label="Conditions" value={selected.existing_health_conditions || "-"} /></div>
                 <div className="col-span-2"><Info label="Symptoms" value={selected.current_symptoms || "-"} /></div>
                 <div className="col-span-2"><Info label="Notes" value={selected.additional_notes || "-"} /></div>
@@ -181,7 +295,7 @@ export default function AdminHealthScreeningsPage() {
           </div>
         )}
 
-        <p className="mt-6 text-xs text-[#687A73]">Access is restricted to signed-in admin users listed in backend <code>ADMIN_EMAILS</code>. Admin endpoints require a Supabase Auth token.</p>
+        <p className="mt-6 text-xs text-[#687A73]">Access is restricted to signed-in admin users listed in server <code>ADMIN_EMAILS</code> (or <code>DOCTOR_EMAIL</code>). Data is loaded from the Next.js API using a Supabase Auth token; the service-role key is never exposed to the browser.</p>
       </div>
     </main>
   );
@@ -198,3 +312,4 @@ function Stat({ label, value }: { label: string; value: number | string }) {
 function Info({ label, value }: { label: string; value: string | number | null | undefined }) {
   return <div className="rounded-lg bg-[#F7F8F4] px-3 py-2"><p className="text-[11px] uppercase tracking-[0.08em] text-[#687A73]">{label}</p><p className="mt-1 text-[#173F35] break-words">{value ?? "-"}</p></div>;
 }
+

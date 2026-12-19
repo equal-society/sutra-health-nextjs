@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
   getLifestyleReportLines,
@@ -11,6 +11,7 @@ import {
 export const runtime = "nodejs";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const supabaseKey =
   process.env.SUPABASE_SECRET_KEY ||
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -178,6 +179,39 @@ function buildReport({
   );
 
   return lines.join("\n");
+}
+
+function getAllowedAdminEmails(): string[] {
+  const raw = process.env.ADMIN_EMAILS || process.env.DOCTOR_EMAIL || "";
+  return raw
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+async function requireAdmin(request: NextRequest) {
+  const authorization = request.headers.get("authorization") ?? "";
+  if (!authorization.toLowerCase().startsWith("bearer ")) {
+    return { error: jsonError("Authentication required.", 401) as NextResponse };
+  }
+  if (!supabaseUrl || !supabasePublishableKey) {
+    return { error: jsonError("Auth is not configured on the server.", 500) as NextResponse };
+  }
+  const token = authorization.slice(7).trim();
+  const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
+  const { data: { user }, error } = await supabaseAuth.auth.getUser(token);
+  if (error || !user) {
+    return { error: jsonError("Invalid or expired session.", 401) as NextResponse };
+  }
+  const allowed = getAllowedAdminEmails();
+  if (allowed.length === 0) {
+    return { error: jsonError("Admin access is not configured on the server.", 500) as NextResponse };
+  }
+  const email = (user.email || "").toLowerCase().trim();
+  if (!email || !allowed.includes(email)) {
+    return { error: jsonError("You are not allowed to view health screenings.", 403) as NextResponse };
+  }
+  return { user: { id: user.id, email } };
 }
 
 export async function POST(request: NextRequest) {
@@ -351,5 +385,162 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("createHealthScreening error:", error);
     return jsonError("Could not save your health report. Please try again.", 500);
+  }
+}
+
+type PatientJoin = {
+  id: string;
+  patient_code: string;
+  full_name: string;
+  mobile_number: string;
+  age: number;
+  gender: string;
+  location: string | null;
+  registration_source: string;
+  created_at: string;
+};
+
+type RecordJoinRow = {
+  id: string;
+  systolic_bp: number | null;
+  diastolic_bp: number | null;
+  heart_rate: number | null;
+  weight_kg: number | null;
+  height_cm: number | null;
+  bmi: number | null;
+  blood_sugar: string | null;
+  existing_health_conditions: string | null;
+  current_symptoms: string | null;
+  additional_notes: string | null;
+  lifestyle_score: number | null;
+  report_text: string;
+  created_at: string;
+  patients: PatientJoin | PatientJoin[] | null;
+};
+
+function normalizePatient(p: RecordJoinRow["patients"]): PatientJoin | null {
+  if (!p) return null;
+  return Array.isArray(p) ? (p[0] ?? null) : p;
+}
+
+export async function GET(request: NextRequest) {
+  if (!supabase) {
+    return jsonError("The report service is not configured on the server.", 500);
+  }
+
+  const auth = await requireAdmin(request);
+  if ("error" in auth) return auth.error;
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const search = cleanText(searchParams.get("search"), 80);
+    const from = cleanText(searchParams.get("from"), 30);
+    const to = cleanText(searchParams.get("to"), 30);
+    const source = cleanText(searchParams.get("source"), 20);
+    const format = cleanText(searchParams.get("format"), 10).toLowerCase();
+    const sort = cleanText(searchParams.get("sort"), 30) || "created_at";
+    const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50));
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const offset = (page - 1) * limit;
+
+    const sortMap: Record<string, { column: string; foreignTable?: string }> = {
+      created_at: { column: "created_at" },
+      patient_code: { column: "patient_code", foreignTable: "patients" },
+      full_name: { column: "full_name", foreignTable: "patients" },
+      mobile_number: { column: "mobile_number", foreignTable: "patients" },
+      bmi: { column: "bmi" },
+      lifestyle_score: { column: "lifestyle_score" },
+    };
+    const sortSpec = sortMap[sort] || sortMap.created_at;
+
+    let query = supabase
+      .from("health_records")
+      .select(
+        "id, systolic_bp, diastolic_bp, heart_rate, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_score, report_text, created_at, patients!inner(id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at)",
+        { count: "exact" },
+      )
+      .order(sortSpec.column, { ascending: order === "asc", foreignTable: sortSpec.foreignTable })
+      .range(offset, offset + limit - 1);
+
+    if (source && ["home", "chemist", "clinic", "website"].includes(source)) {
+      query = query.eq("patients.registration_source", source);
+    }
+    if (from) query = query.gte("created_at", `${from}T00:00:00.000Z`);
+    if (to) query = query.lte("created_at", `${to}T23:59:59.999Z`);
+
+    if (search) {
+      const s = `%${search}%`;
+      query = query.or(
+        `patient_code.ilike.${s},full_name.ilike.${s},mobile_number.ilike.${s}`,
+        { foreignTable: "patients" },
+      );
+    }
+
+    const { data, error, count } = await query;
+    if (error) throw error;
+
+    const rows = ((data || []) as RecordJoinRow[]).map((r) => ({
+      id: r.id,
+      created_at: r.created_at,
+      systolic_bp: r.systolic_bp,
+      diastolic_bp: r.diastolic_bp,
+      heart_rate: r.heart_rate,
+      weight_kg: r.weight_kg,
+      height_cm: r.height_cm,
+      bmi: r.bmi,
+      blood_sugar: r.blood_sugar,
+      existing_health_conditions: r.existing_health_conditions,
+      current_symptoms: r.current_symptoms,
+      additional_notes: r.additional_notes,
+      lifestyle_score: r.lifestyle_score,
+      report_text: r.report_text,
+      patient: normalizePatient(r.patients),
+    }));
+
+    if (format === "csv") {
+      const header = [
+        "Patient ID","Name","Mobile","Age","Gender","Location","Source","Report Date",
+        "Systolic BP","Diastolic BP","Heart Rate","Weight (kg)","Height (cm)","BMI","Blood Sugar","Lifestyle Score","Conditions","Symptoms","Notes",
+      ];
+      const escape = (v: unknown) => {
+        const s = v === null || v === undefined ? "" : String(v);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [header.join(",")];
+      for (const r of rows) {
+        lines.push([
+          r.patient?.patient_code, r.patient?.full_name, r.patient?.mobile_number, r.patient?.age, r.patient?.gender,
+          r.patient?.location, r.patient?.registration_source, r.created_at,
+          r.systolic_bp, r.diastolic_bp, r.heart_rate, r.weight_kg, r.height_cm, r.bmi, r.blood_sugar,
+          r.lifestyle_score, r.existing_health_conditions, r.current_symptoms, r.additional_notes,
+        ].map(escape).join(","));
+      }
+      return new NextResponse(lines.join("\n"), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": "attachment; filename=health-screenings.csv",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        records: rows,
+        pagination: {
+          page,
+          limit,
+          total: count ?? 0,
+          totalPages: Math.max(1, Math.ceil((count ?? 0) / limit)),
+        },
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    console.error("listHealthScreenings error:", error);
+    return jsonError("Unable to load health screenings.", 500);
   }
 }
