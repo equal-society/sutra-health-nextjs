@@ -4,7 +4,6 @@ import Container from "@/components/shared/Container";
 import { getErrorMessage } from "@/lib/errors";
 import Link from "next/link";
 import {
-  getAnswerStatus,
   getLifestyleReportLines,
   getScoreBand,
   getWelcomeMessage,
@@ -188,28 +187,16 @@ function categoryBp(sys: number, dia: number) {
 }
 function categoryPulse(v: number) { if (v < 60) return "Low pulse"; if (v <= 100) return "Normal"; return "High pulse"; }
 
-const STATUS_STYLE: Record<ScaleStatus, { row: string; pill: string; label: string }> = {
-  green: {
-    row: "border-emerald-200 bg-emerald-50/70",
-    pill: "border-emerald-300 bg-emerald-100 text-emerald-800",
-    label: "Good habit",
-  },
-  yellow: {
-    row: "border-amber-200 bg-amber-50/70",
-    pill: "border-amber-300 bg-amber-100 text-amber-900",
-    label: "Moderate risk",
-  },
-  red: {
-    row: "border-red-200 bg-red-50/70",
-    pill: "border-red-300 bg-red-100 text-red-800",
-    label: "High priority",
-  },
-};
+function questionRowStyle(index: number) {
+  if (index < 7) return "border-red-300 bg-red-100";
+  if (index < 14) return "border-emerald-300 bg-emerald-100";
+  return "border-yellow-300 bg-yellow-100";
+}
 
 const BAND_STYLE: Record<ScaleStatus, string> = {
   green: "border-emerald-300 bg-emerald-50 text-emerald-800",
   yellow: "border-amber-300 bg-amber-50 text-amber-900",
-  red: "border-red-300 bg-red-50 text-red-800",
+  red: "border-black bg-black text-white",
 };
 
 function makeReportText(args: { patientCode: string; form: FormState; bmi: number | null; lifestyleScore: number; answers: number[]; language: ReportLanguage; createdAt: string; }) {
@@ -472,10 +459,8 @@ export default function ScoreQuestionnaire() {
                       {LIFESTYLE_QUESTIONS.map((q, index) => {
                         const yesValue = index < 7 ? 0 : 1; const noValue = index < 7 ? 1 : 0;
                         const qText = language === "hi" ? q.hi : q.en;
-                        const status = getAnswerStatus(index, answers[index]);
-                        const style = STATUS_STYLE[status];
                         return (
-                          <fieldset key={index} className={`grid gap-4 border px-4 py-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center ${style.row}`}>
+                          <fieldset key={index} className={`grid gap-4 border px-4 py-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center ${questionRowStyle(index)}`}>
                             <legend className="sr-only">{t("Question {n}", { n: index + 1 })}</legend>
                             <div className="grid grid-cols-[30px_minmax(0,1fr)] gap-3">
                               <span className="pt-0.5 font-[var(--font-serif)] text-sm text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
