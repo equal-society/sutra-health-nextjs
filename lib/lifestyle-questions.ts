@@ -24,9 +24,9 @@ export const LIFESTYLE_QUESTIONS: LifestyleQuestion[] = [
   { en: "Sugars – Jaggery, honey, dates, raisins (in moderation)", hi: "शुगर – गुड़, शहद, खजूर, किशमिश (संयमित मात्रा में)" },
   { en: "Walk / Exercise / Yoga / Pranayama for at least 30 minutes daily", hi: "प्रतिदिन कम से कम 30 मिनट टहलना / व्यायाम / योग / प्राणायाम" },
   { en: "Daily Sun Exposure", hi: "प्रतिदिन धूप लेना" },
-  { en: "Maintain Healthy Body Weight (BMI below 25)", hi: "स्वस्थ शरीर वजन बनाए रखें (BMI 25 से कम)" },
+  { en: "Maintain weight according to your height", hi: "अपनी लंबाई के अनुसार वजन बनाए रखें" },
   { en: "Drink Adequate Water", hi: "पर्याप्त पानी पिएँ" },
   { en: "Live Stress-Free Life and Proper Sleep", hi: "तनावमुक्त जीवन और पर्याप्त नींद" },
   { en: "Abstain from Addiction (Tobacco, Alcohol, Drugs, Screen)", hi: "नशे से दूर रहें (तम्बाकू, शराब, ड्रग्स, स्क्रीन)" },
-  { en: "Meal Times Should Be Fixed. Avoid Overeating", hi: "भोजन का समय निश्चित रखें। अधिक भोजन से बचें" },
+  { en: "Fixed meals Time. Avoid Overeating", hi: "भोजन का समय निश्चित रखें। अधिक भोजन से बचें" },
 ];
