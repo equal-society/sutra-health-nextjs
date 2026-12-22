@@ -1,9 +1,16 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+﻿import { randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
-  getLifestyleReportLines,
+  answersToStoredPoints,
+  calculateLifestyleScore,
+  parseYesNoAnswers,
+  storedPointsToAnswers,
   type ReportLanguage,
+  type YesNo,
 } from "@/lib/lifestyle-report";
+import { buildLifestyleReport } from "@/lib/report-builder";
+import { buildLifestyleReportText } from "@/lib/report-text";
 
 // Public assessment submissions are handled here, in the Next.js server, so the
 // browser never needs to reach the separate Express backend (which can fail
@@ -80,17 +87,66 @@ function calcBmi(heightCm: number | null, weightKg: number | null): number | nul
   return Math.round((weightKg / (heightCm / 100) ** 2) * 100) / 100;
 }
 
-function fmtDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    hour12: true,
-  });
-}
-
 function makePatientCode(): string {
   return `HLT-${Math.floor(100000 + Math.random() * 900000)}`;
+}
+
+async function findExistingPatient(fullName: string, mobileNumber: string): Promise<PatientRow | null> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await supabase
+    .from("patients")
+    .select(
+      "id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at",
+    )
+    .eq("mobile_number", mobileNumber)
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (error) throw error;
+
+  const normalizedName = fullName.trim().toLowerCase();
+  return (
+    ((data || []) as PatientRow[]).find(
+      (row) =>
+        row.mobile_number.replace(/[^\d+]/g, "") === mobileNumber &&
+        row.full_name.trim().toLowerCase() === normalizedName,
+    ) ?? null
+  );
+}
+
+async function getOrCreatePatient(payload: {
+  full_name: string;
+  mobile_number: string;
+  age: number;
+  gender: string;
+  location: string | null;
+  registration_source: string;
+}): Promise<PatientRow> {
+  const existing = await findExistingPatient(payload.full_name, payload.mobile_number);
+  if (existing) {
+    // Keep the patient's profile details current while preserving one patient
+    // record (and Patient ID) across multiple assessment submissions.
+    const patch: Partial<Pick<PatientRow, "full_name" | "age" | "gender" | "location">> = {};
+    if (existing.full_name !== payload.full_name) patch.full_name = payload.full_name;
+    if (existing.age !== payload.age) patch.age = payload.age;
+    if (existing.gender !== payload.gender) patch.gender = payload.gender;
+    if (payload.location && existing.location !== payload.location) {
+      patch.location = payload.location;
+    }
+    if (!supabase) throw new Error("Supabase is not configured.");
+    if (Object.keys(patch).length === 0) return existing;
+
+    const { data, error } = await supabase
+      .from("patients")
+      .update(patch)
+      .eq("id", existing.id)
+      .select(
+        "id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at",
+      )
+      .single();
+    if (error) throw error;
+    return data as PatientRow;
+  }
+  return insertPatientWithUniqueCode(payload);
 }
 
 async function insertPatientWithUniqueCode(payload: {
@@ -118,67 +174,6 @@ async function insertPatientWithUniqueCode(payload: {
   }
 
   throw new Error("Could not generate a unique Patient ID. Please try again.");
-}
-
-function buildReport({
-  patientCode,
-  patient,
-  record,
-  createdAt,
-  answers,
-  language,
-}: {
-  patientCode: string;
-  patient: PatientRow;
-  record: HealthRecordValues;
-  createdAt: string;
-  answers: number[] | null;
-  language: ReportLanguage;
-}): string {
-  const bp =
-    record.systolic_bp !== null && record.diastolic_bp !== null
-      ? `${record.systolic_bp}/${record.diastolic_bp}`
-      : record.systolic_bp !== null
-        ? `${record.systolic_bp}/-`
-        : record.diastolic_bp !== null
-          ? `-/${record.diastolic_bp}`
-          : "-";
-
-  const lines = [
-    "HEALTH SCREENING REPORT",
-    "",
-    `Patient ID: ${patientCode}`,
-    `Name: ${patient.full_name}`,
-    `Age: ${patient.age}`,
-    `Gender: ${patient.gender}`,
-  ];
-
-  if (patient.location) lines.push(`Location: ${patient.location}`);
-
-  lines.push(
-    "",
-    "Health Measurements",
-    `- Blood Pressure: ${bp} mmHg`,
-    `- Heart Rate: ${record.heart_rate ?? "-"} BPM`,
-    `- Weight: ${record.weight_kg ?? "-"} kg`,
-    `- Height: ${record.height_cm ?? "-"} cm`,
-    `- BMI: ${record.bmi ?? "-"}`,
-  );
-
-  if (record.lifestyle_score !== null) {
-    lines.push(`- Lifestyle Assessment Score: ${record.lifestyle_score}/21`);
-  }
-
-  lines.push(...getLifestyleReportLines(answers, language));
-
-  lines.push(
-    "",
-    `Report Date: ${fmtDateTime(createdAt)}`,
-    "",
-    "Disclaimer: This report contains recorded health measurements and is not a medical diagnosis. Please consult a qualified healthcare professional for interpretation.",
-  );
-
-  return lines.join("\n");
 }
 
 function getAllowedAdminEmails(): string[] {
@@ -234,7 +229,7 @@ export async function POST(request: NextRequest) {
   }
 
   const fullName = cleanText(body.fullName, 120);
-  const mobileNumber = cleanText(body.mobileNumber, 30).replace(/[^\d+]/g, "");
+  const mobileNumber = cleanText(body.mobileNumber, 30).replace(/\D/g, "");
   const age = toInt(body.age);
   const gender = cleanText(body.gender, 30);
   const location = optionalText(body.location, 120);
@@ -245,16 +240,13 @@ export async function POST(request: NextRequest) {
   const heartRate = toInt(body.heartRate);
   const weightKg = toNumber(body.weightKg);
   const heightCm = toNumber(body.heightCm);
-  const lifestyleScore = toInt(body.lifestyleScore);
-  const lifestyleAnswers = Array.isArray(body.lifestyleAnswers)
-    ? body.lifestyleAnswers.slice(0, 21).map((value) => (Number(value) ? 1 : 0))
-    : null;
+  const answers = parseYesNoAnswers(body.lifestyleAnswers);
   const language: ReportLanguage = body.language === "hi" ? "hi" : "en";
 
   const validationErrors: string[] = [];
   if (!fullName) validationErrors.push("Full name is required.");
-  if (!mobileNumber || mobileNumber.replace(/\D/g, "").length < 8) {
-    validationErrors.push("A valid mobile number is required.");
+  if (mobileNumber.length !== 10) {
+    validationErrors.push("Mobile number must be 10 digits.");
   }
   if (age === null || age < 1 || age > 120) {
     validationErrors.push("A valid age is required.");
@@ -281,11 +273,8 @@ export async function POST(request: NextRequest) {
   if (heightCm !== null && (heightCm < 50 || heightCm > 250)) {
     validationErrors.push("Height must be between 50 and 250 cm.");
   }
-  if (lifestyleScore !== null && (lifestyleScore < 0 || lifestyleScore > 21)) {
-    validationErrors.push("Lifestyle score must be between 0 and 21.");
-  }
-  if (lifestyleAnswers && lifestyleAnswers.length !== 21) {
-    validationErrors.push("Lifestyle answers must contain 21 values.");
+  if (!answers) {
+    validationErrors.push("Please answer all 21 lifestyle assessment questions with Yes or No.");
   }
 
   if (validationErrors.length > 0) {
@@ -294,10 +283,13 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
+  if (!answers) {
+    return jsonError("Please answer all 21 lifestyle assessment questions with Yes or No.");
+  }
 
   try {
     const createdAt = new Date().toISOString();
-    const patient = await insertPatientWithUniqueCode({
+    const patient = await getOrCreatePatient({
       full_name: fullName,
       mobile_number: mobileNumber,
       age: age as number,
@@ -305,6 +297,24 @@ export async function POST(request: NextRequest) {
       location,
       registration_source: "website",
     });
+
+    const assessmentId = randomUUID();
+    const scoredAnswers: YesNo[] = answers;
+    const lifestyleScore = calculateLifestyleScore(scoredAnswers);
+    const storedPoints = answersToStoredPoints(scoredAnswers);
+    const report = buildLifestyleReport({
+      answers: scoredAnswers,
+      language,
+      patient: {
+        name: fullName,
+        age: age as number,
+        gender,
+        patientCode: patient.patient_code,
+        assessmentId,
+        assessmentDate: createdAt,
+      },
+    });
+    const reportText = buildLifestyleReportText(report);
 
     const record: HealthRecordValues = {
       systolic_bp: systolicBp,
@@ -321,23 +331,16 @@ export async function POST(request: NextRequest) {
       current_symptoms: optionalText(body.currentSymptoms, 1000),
       additional_notes: optionalText(body.additionalNotes, 1000),
       lifestyle_score: lifestyleScore,
-      lifestyle_answers: lifestyleAnswers,
-      report_text: "",
+      lifestyle_answers: storedPoints,
+      report_text: reportText,
     };
-
-    record.report_text = buildReport({
-      patientCode: patient.patient_code,
-      patient,
-      record,
-      createdAt,
-      answers: lifestyleAnswers,
-      language,
-    });
 
     const { data: savedRecord, error: recordError } = await supabase
       .from("health_records")
       .insert({
+        id: assessmentId,
         patient_id: patient.id,
+        created_at: createdAt,
         ...record,
       })
       .select("id, created_at")
@@ -364,21 +367,25 @@ export async function POST(request: NextRequest) {
         patient: {
           id: patient.id,
           patientCode: patient.patient_code,
-          fullName: patient.full_name,
-          mobileNumber: patient.mobile_number,
-          age: patient.age,
-          gender: patient.gender,
-          location: patient.location,
+          fullName: fullName,
+          mobileNumber: mobileNumber,
+          age: age as number,
+          gender,
+          location: location ?? patient.location,
           registrationSource: patient.registration_source,
           createdAt: patient.created_at,
         },
         record: {
           id: savedRecord.id,
           bmi: record.bmi,
-          lifestyleScore: record.lifestyle_score,
-          createdAt: savedRecord.created_at,
+          lifestyleScore,
+          lifestylePercentage: report.overall.percentage,
+          lifestyleCategory: report.overall.categoryLabel,
+          answers: scoredAnswers,
+          createdAt: savedRecord.created_at ?? createdAt,
         },
-        reportText: record.report_text,
+        report,
+        reportText,
       },
       { status: 201, headers: { "Cache-Control": "no-store" } },
     );
@@ -424,7 +431,7 @@ function normalizePatient(p: RecordJoinRow["patients"]): PatientJoin | null {
   return Array.isArray(p) ? (p[0] ?? null) : p;
 }
 
-function normalizeAnswers(value: RecordJoinRow["lifestyle_answers"]): number[] | null {
+function normalizeStoredPoints(value: RecordJoinRow["lifestyle_answers"]): number[] | null {
   if (Array.isArray(value)) return value.map((v) => (Number(v) ? 1 : 0));
   if (typeof value === "string") {
     try {
@@ -508,7 +515,8 @@ export async function GET(request: NextRequest) {
       current_symptoms: r.current_symptoms,
       additional_notes: r.additional_notes,
       lifestyle_score: r.lifestyle_score,
-      lifestyle_answers: normalizeAnswers(r.lifestyle_answers),
+      // Raw Yes/No answers for the admin UI and CSV export.
+      lifestyle_answers: storedPointsToAnswers(normalizeStoredPoints(r.lifestyle_answers)),
       report_text: r.report_text,
       patient: normalizePatient(r.patients),
     }));

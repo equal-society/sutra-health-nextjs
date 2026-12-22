@@ -1,18 +1,24 @@
 "use client";
 
 import Container from "@/components/shared/Container";
+import LifestyleReportView from "@/components/assessment/LifestyleReportView";
 import { getErrorMessage } from "@/lib/errors";
 import Link from "next/link";
 import {
-  getLifestyleReportLines,
+  calculateLifestyleScore,
   getScoreBand,
   getWelcomeMessage,
   getWelcomeTitle,
+  type LifestyleReport,
   type ReportLanguage,
-  type ScaleStatus,
+  type YesNo,
 } from "@/lib/lifestyle-report";
+import {
+  downloadLifestyleReportPdf,
+  printLifestyleReport,
+} from "@/lib/lifestyle-report-pdf";
 import { LIFESTYLE_QUESTIONS } from "@/lib/lifestyle-questions";
-import { Languages } from "lucide-react";
+import { CheckCircle2, Download, FileText, Languages, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const WHATSAPP_NUMBER = "919013103676";
@@ -63,8 +69,6 @@ const HI: Record<string, string> = {
   "Select gender": "लिंग चुनें",
   Female: "महिला",
   Male: "पुरुष",
-  Other: "अन्य",
-  "Prefer not to say": "बताना नहीं चाहें",
   "Enter what you know. All fields here are optional, but more details make a better report. BMI is calculated automatically.": "जो आप जानते हैं दर्ज करें। यहाँ सभी फ़ील्ड वैकल्पिक हैं, लेकिन अधिक विवरण बेहतर रिपोर्ट बनाता है। BMI स्वतः गणना किया जाता है।",
   "Systolic BP (mmHg)": "सिस्टोलिक BP (mmHg)",
   "e.g. 120": "उदा. 120",
@@ -82,14 +86,7 @@ const HI: Record<string, string> = {
   "BMI: {category}": "BMI: {category}",
   "Lifestyle assessment (21 questions)": "जीवनशैली मूल्यांकन (21 प्रश्न)",
   "Choose Yes or No based on your usual routine. Do you consume/ practice?": "अपनी सामान्य दिनचर्या के आधार पर हाँ या नहीं चुनें। क्या आप इसे खाते/पीते या अभ्यास करते हैं?",
-  "Current lifestyle score": "वर्तमान जीवनशैली स्कोर",
   "Overall lifestyle score": "कुल जीवनशैली स्कोर",
-  "Good habit": "अच्छी आदत",
-  "Moderate risk": "मध्यम जोखिम",
-  "High priority": "प्राथमिकता वाला",
-  "Strong lifestyle habits": "मज़बूत जीवनशैली आदतें",
-  "Building better habits": "बेहतर आदतें बनाते हुए",
-  "Needs attention": "ध्यान देने की आवश्यकता",
   "Welcome to a healthier you!": "एक स्वस्थ आप की ओर स्वागत है!",
   "Small, steady steps make the biggest difference. We are glad you took this first step — keep going, and our team is here to support you whenever you are ready.": "छोटे, निरंतर कदम सबसे बड़ा अंतर लाते हैं। हमें खुशी है कि आपने यह पहला कदम उठाया — आगे बढ़ते रहें, और जब भी आप तैयार हों हमारी टीम आपके साथ है।",
   "Book a consultation": "परामर्श बुक करें",
@@ -125,11 +122,11 @@ const HI: Record<string, string> = {
   "Copy report": "रिपोर्ट कॉपी करें",
   "Edit details": "विवरण संपादित करें",
   Privacy: "गोपनीयता",
-  "No private report link is created. The report is shared only as text when you choose to send it.": "कोई निजी रिपोर्ट लिंक नहीं बनाया जाता। रिपोर्ट केवल टेक्स्ट के रूप में साझा की जाती है जब आप इसे भेजना चुनते हैं।",
+  "No private report link is created. The report is shared only when you choose to download, print or share it as text.": "कोई निजी रिपोर्ट लिंक नहीं बनाया जाता। रिपोर्ट केवल तब साझा की जाती है जब आप उसे डाउनलोड, प्रिंट या टेक्स्ट के रूप में साझा करना चुनते हैं।",
   "This tool is for health screening and self-reflection. It is not a diagnosis or medical advice.": "यह उपकरण स्वास्थ्य जाँच और आत्म-चिंतन के लिए है। यह निदान या चिकित्सा सलाह नहीं है।",
   "Name is required.": "नाम आवश्यक है।",
   "Mobile number is required.": "मोबाइल नंबर आवश्यक है।",
-  "Enter a valid mobile number.": "मान्य मोबाइल नंबर दर्ज करें।",
+  "Mobile number must be 10 digits.": "मोबाइल नंबर 10 अंकों का होना चाहिए।",
   "Age is required.": "आयु आवश्यक है।",
   "Age must be between 1 and 120.": "आयु 1 से 120 के बीच होनी चाहिए।",
   "Please select a gender.": "कृपया लिंग चुनें।",
@@ -155,6 +152,26 @@ const HI: Record<string, string> = {
   Normal: "सामान्य",
   "Low pulse": "कम नाड़ी गति",
   "High pulse": "अधिक नाड़ी गति",
+  "Check your details. When you save, your complete personalized health report will be generated.": "अपना विवरण जाँचें। सहेजने पर आपकी पूरी व्यक्तिगत स्वास्थ्य रिपोर्ट तैयार की जाएगी।",
+  "Please answer all 21 lifestyle questions before continuing.": "आगे बढ़ने से पहले कृपया जीवनशैली के सभी 21 प्रश्नों के उत्तर दें।",
+  "View Full Report": "पूरी रिपोर्ट देखें",
+  "Hide Full Report": "पूरी रिपोर्ट छिपाएँ",
+  "Download PDF": "PDF डाउनलोड करें",
+  "Preparing PDF... {percent}%": "PDF तैयार हो रही है... {percent}%",
+  "Print Report": "रिपोर्ट प्रिंट करें",
+  "Could not generate PDF. Please try again.": "PDF तैयार नहीं हो सकी। कृपया पुनः प्रयास करें।",
+  "Could not open the print window. Please allow pop-ups and try again.": "प्रिंट विंडो नहीं खुल सकी। कृपया पॉप-अप की अनुमति दें और पुनः प्रयास करें।",
+  "Your personalized report is ready below. View the full report, download a PDF, print it or share it on WhatsApp.": "आपकी व्यक्तिगत रिपोर्ट नीचे तैयार है। पूरी रिपोर्ट देखें, PDF डाउनलोड करें, प्रिंट करें या WhatsApp पर साझा करें।",
+  "Overall health assessment": "समग्र स्वास्थ्य मूल्यांकन",
+  "Healthy habits followed": "अपनाई गई स्वस्थ आदतें",
+  "Areas needing improvement": "सुधार की ज़रूरत वाले क्षेत्र",
+  "Assessment ID": "मूल्यांकन आईडी",
+  "Your answers were saved securely. Your complete personalized report includes food and nutrition advice for all 14 food parameters, lifestyle advice for all 7 lifestyle parameters, an improvement plan and a 30-day plan.": "आपके उत्तर सुरक्षित रूप से सहेजे गए हैं। आपकी पूरी व्यक्तिगत रिपोर्ट में सभी 14 भोजन पैरामीटर के लिए भोजन व पोषण सलाह, सभी 7 जीवनशैली पैरामीटर के लिए सलाह, सुधार योजना और 30-दिन की योजना शामिल है।",
+  "Open the full report to review every section. Download PDF or print works for the entire report.": "हर अनुभाग देखने के लिए पूरी रिपोर्ट खोलें। PDF डाउनलोड या प्रिंट पूरी रिपोर्ट के लिए काम करता है।",
+  "Plain text report": "सादा टेक्स्ट रिपोर्ट",
+  "Your report is ready": "आपकी रिपोर्ट तैयार है",
+  "Share report": "रिपोर्ट साझा करें",
+  "Could not copy the report. Please try again.": "रिपोर्ट कॉपी नहीं हो सकी। कृपया पुनः प्रयास करें।",
 };
 
 type Step = 1 | 2 | 3 | 4;
@@ -176,7 +193,6 @@ function calcBmi(heightCm: number | null, weightKg: number | null) {
   if (!heightCm || !weightKg || heightCm <= 0 || weightKg <= 0) return null;
   return Math.round((weightKg / (heightCm / 100) ** 2) * 100) / 100;
 }
-function fmtDateTime(d = new Date()) { return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true }); }
 function categoryBmi(v: number) { if (v < 18.5) return "Underweight"; if (v < 25) return "Healthy Weight"; if (v < 30) return "Overweight"; return "Obesity"; }
 function categoryBp(sys: number, dia: number) {
   if (sys > 180 || dia > 120) return "Hypertensive Emergency";
@@ -191,38 +207,6 @@ function questionRowStyle(index: number) {
   if (index < 7) return "border-red-300 bg-red-100";
   if (index < 14) return "border-emerald-300 bg-emerald-100";
   return "border-yellow-300 bg-yellow-100";
-}
-
-const BAND_STYLE: Record<ScaleStatus, string> = {
-  green: "border-emerald-300 bg-emerald-50 text-emerald-800",
-  yellow: "border-amber-300 bg-amber-50 text-amber-900",
-  red: "border-black bg-black text-white",
-};
-
-function makeReportText(args: { patientCode: string; form: FormState; bmi: number | null; lifestyleScore: number; answers: number[]; language: ReportLanguage; createdAt: string; }) {
-  const { patientCode, form, bmi, lifestyleScore, answers, language, createdAt } = args;
-  const bp = form.systolicBp && form.diastolicBp ? `${form.systolicBp}/${form.diastolicBp} mmHg` : (form.systolicBp || form.diastolicBp ? `${form.systolicBp || "-"}/${form.diastolicBp || "-"} mmHg` : "-");
-  return [
-    "HEALTH SCREENING REPORT",
-    "",
-    `Patient ID: ${patientCode}`,
-    `Name: ${form.fullName}`,
-    `Age: ${form.age}`,
-    `Gender: ${form.gender}`,
-    "",
-    "Health Measurements",
-    `- Blood Pressure: ${bp}`,
-    `- Heart Rate: ${form.heartRate || "-"} BPM`,
-    `- Weight: ${form.weightKg || "-"} kg`,
-    `- Height: ${form.heightCm || "-"} cm`,
-    `- BMI: ${bmi ?? "-"}`,
-    `- Lifestyle Assessment Score: ${lifestyleScore}/21`,
-    ...getLifestyleReportLines(answers, language),
-    "",
-    `Report Date: ${createdAt}`,
-    "",
-    "Disclaimer: This report contains recorded health measurements and is not a medical diagnosis. Please consult a qualified healthcare professional for interpretation.",
-  ].filter((l) => l !== null).join("\n");
 }
 
 async function copyText(text: string) {
@@ -240,11 +224,22 @@ export default function ScoreQuestionnaire() {
   );
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<FormState>(initialForm);
-  const [answers, setAnswers] = useState<number[]>(LIFESTYLE_QUESTIONS.map(() => 0));
+  const [answers, setAnswers] = useState<(YesNo | null)[]>(() => LIFESTYLE_QUESTIONS.map(() => null));
+  const [answerError, setAnswerError] = useState("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<{ patientCode: string; reportText: string; createdAt: string } | null>(null);
+  const [result, setResult] = useState<{
+    patientCode: string;
+    assessmentId: string;
+    report: LifestyleReport;
+    reportText: string;
+    createdAt: string;
+  } | null>(null);
+  const [showFullReport, setShowFullReport] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState(0);
+  const [actionError, setActionError] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -274,8 +269,12 @@ export default function ScoreQuestionnaire() {
   const diastolic = num(form.diastolicBp);
   const pulse = num(form.heartRate);
   const bmi = useMemo(() => calcBmi(height, weight), [height, weight]);
-  const lifestyleScore = useMemo(() => answers.reduce((s, v) => s + v, 0), [answers]);
-  const lifestyleBand = getScoreBand(lifestyleScore, language);
+  const allAnswered = answers.every((answer) => answer !== null);
+  const lifestyleScore = useMemo(
+    () => (allAnswered ? calculateLifestyleScore(answers as YesNo[]) : null),
+    [allAnswered, answers],
+  );
+  const lifestyleBand = lifestyleScore !== null ? getScoreBand(lifestyleScore, language) : null;
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) { setForm((p) => ({ ...p, [key]: value })); }
   function touch(key: string) { setTouched((p) => ({ ...p, [key]: true })); }
@@ -284,7 +283,7 @@ export default function ScoreQuestionnaire() {
   if (!form.fullName.trim()) errors.fullName = t("Name is required.");
   const mobileDigits = form.mobileNumber.replace(/\D/g, "");
   if (!mobileDigits) errors.mobileNumber = t("Mobile number is required.");
-  else if (mobileDigits.length < 8 || mobileDigits.length > 15) errors.mobileNumber = t("Enter a valid mobile number.");
+  else if (mobileDigits.length !== 10) errors.mobileNumber = t("Mobile number must be 10 digits.");
   const ageN = num(form.age);
   if (ageN === null) errors.age = t("Age is required.");
   else if (ageN < 1 || ageN > 120) errors.age = t("Age must be between 1 and 120.");
@@ -307,55 +306,149 @@ export default function ScoreQuestionnaire() {
     const map: Record<Step, string[]> = { 1: ["fullName", "mobileNumber", "age", "gender"], 2: ["systolicBp","diastolicBp","heartRate","weightKg","heightCm"], 3: [], 4: ["consentGiven"] };
     const m: Record<string, boolean> = {}; for (const k of map[s]) m[k] = true; setTouched((p) => ({ ...p, ...m }));
   }
-  function goNext() { markStep(step); if (!canGoNext(step)) return; setStep((s) => (Math.min(4, s + 1) as Step)); window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
-  function goBack() { setStep((s) => (Math.max(1, s - 1) as Step)); }
+  function goNext() {
+    markStep(step);
+    if (step === 3) {
+      if (!allAnswered) {
+        setAnswerError(t("Please answer all 21 lifestyle questions before continuing."));
+        return;
+      }
+      setAnswerError("");
+    }
+    if (!canGoNext(step)) return;
+    setStep((s) => (Math.min(4, s + 1) as Step));
+    window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  function goBack() {
+    setAnswerError("");
+    setStep((s) => (Math.max(1, s - 1) as Step));
+  }
 
   async function handleSubmit() {
     const all: Record<string, boolean> = {};
     for (const k of [...Object.keys(errors), "fullName","mobileNumber","age","gender","consentGiven"]) all[k] = true;
     setTouched((p) => ({ ...p, ...all }));
-    if (Object.keys(errors).length > 0) { setSubmitError(t("Please fix the highlighted fields before saving.")); setStep(1); return; }
-    setSubmitError(""); setSubmitting(true);
-    // Open a window synchronously on the save click to avoid popup blockers,
-    // then navigate it to WhatsApp after the report is saved.
-    const waWindow = window.open("about:blank", "_blank");
+
+    if (!allAnswered) {
+      setStep(3);
+      setAnswerError(t("Please answer all 21 lifestyle questions before continuing."));
+      setSubmitError(t("Please answer all 21 lifestyle questions before continuing."));
+      return;
+    }
+    const nonConsentErrors = Object.keys(errors).filter((key) => key !== "consentGiven");
+    if (nonConsentErrors.length > 0) {
+      setSubmitError(t("Please fix the highlighted fields before saving."));
+      setStep(1);
+      return;
+    }
+    if (errors.consentGiven) {
+      setSubmitError(errors.consentGiven);
+      return;
+    }
+    if (!allAnswered) return;
+
+    setSubmitError("");
+    setSubmitting(true);
     try {
-      const res = await fetch("/api/health-screenings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, lifestyleScore, lifestyleAnswers: answers, language }) });
+      const rawAnswers = answers as YesNo[];
+      const res = await fetch("/api/health-screenings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, lifestyleAnswers: rawAnswers, language }),
+      });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) throw new Error(json?.error || t("Could not save your health report. Please try again."));
-      const reportText = json.reportText || makeReportText({ patientCode: json.patient?.patientCode || "HLT-0000", form, bmi, lifestyleScore, answers, language, createdAt: fmtDateTime() });
-      const patientCode = json.patient?.patientCode || "HLT-0000";
-      setResult({ patientCode, reportText, createdAt: json.record?.createdAt || new Date().toISOString() });
-      window.requestAnimationFrame(() => document.getElementById("report-result")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-      // Open the Sutra Health chat with the report pre-filled.
-      // The user still reviews and presses Send manually.
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      const wa = isMobile
-        ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(reportText)}`
-        : `https://web.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(reportText)}`;
-      if (waWindow && !waWindow.closed) {
-        waWindow.location.href = wa;
-      } else {
-        window.open(wa, "_blank", "noopener,noreferrer");
+      if (!res.ok || !json?.success || !json?.report) {
+        throw new Error(json?.error || t("Could not save your health report. Please try again."));
       }
+      const report = json.report as LifestyleReport;
+      const patientCode = json.patient?.patientCode || report.patient.patientCode;
+      const assessmentId = json.record?.id || report.patient.assessmentId;
+      const reportText = typeof json.reportText === "string" ? json.reportText : "";
+      setResult({
+        patientCode,
+        assessmentId,
+        report,
+        reportText,
+        createdAt: json.record?.createdAt || report.patient.assessmentDate || new Date().toISOString(),
+      });
+      setShowFullReport(false);
+      setActionError("");
+      setPdfProgress(0);
+      window.requestAnimationFrame(() => document.getElementById("report-result")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (err: unknown) {
-      if (waWindow && !waWindow.closed) waWindow.close();
       setSubmitError(
         err instanceof TypeError
           ? t("Unable to reach the report service. Please check your connection and try again.")
           : getErrorMessage(err, t("Could not save your health report. Please try again.")),
       );
+    } finally {
+      setSubmitting(false);
     }
-    finally { setSubmitting(false); }
   }
 
-  async function handleCopy() { if (!result) return; await copyText(result.reportText); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+  function toggleFullReport() {
+    const next = !showFullReport;
+    setShowFullReport(next);
+    if (next) {
+      window.requestAnimationFrame(() =>
+        document.getElementById("full-report-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    }
+  }
+  async function handleCopy() {
+    if (!result) return;
+    try {
+      await copyText(result.reportText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setActionError(t("Could not copy the report. Please try again."));
+    }
+  }
   function handleWhatsAppShare() {
     if (!result) return;
     const text = result.reportText;
-    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const url = isMobile
+      ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`
+      : `https://web.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(text)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   }
-  function startEdit() { setResult(null); setStep(1); window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
+  async function handleDownloadPdf() {
+    if (!result || downloadingPdf) return;
+    setActionError("");
+    setDownloadingPdf(true);
+    setPdfProgress(0);
+    try {
+      await downloadLifestyleReportPdf(result.report, {
+        onProgress: (percent) => setPdfProgress(percent),
+      });
+    } catch (err) {
+      console.error("PDF generation error:", err);
+      setActionError(t("Could not generate PDF. Please try again."));
+    } finally {
+      setDownloadingPdf(false);
+      setPdfProgress(0);
+    }
+  }
+  function handlePrintReport() {
+    if (!result) return;
+    setActionError("");
+    try {
+      printLifestyleReport(result.report);
+    } catch (err) {
+      console.error("Print error:", err);
+      setActionError(t("Could not open the print window. Please allow pop-ups and try again."));
+    }
+  }
+  function startEdit() {
+    setResult(null);
+    setShowFullReport(false);
+    setActionError("");
+    setSubmitError("");
+    setStep(1);
+    window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
 
   const bpCategory = systolic !== null && diastolic !== null && !errors.systolicBp && !errors.diastolicBp ? categoryBp(systolic, diastolic) : null;
   const pulseCategory = pulse !== null && !errors.heartRate ? categoryPulse(pulse) : null;
@@ -416,11 +509,11 @@ export default function ScoreQuestionnaire() {
                     <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">{t("We use this to create your Patient ID and health report. Your details are kept private.")}</p>
                     <div className="mt-8 grid gap-5 sm:grid-cols-2">
                       <Field label={t("Name *")} id="fullName" error={touched.fullName ? errors.fullName : undefined}><input id="fullName" value={form.fullName} onChange={(e) => setField("fullName", e.target.value)} onBlur={() => touch("fullName")} className={inputClass(!!(touched.fullName && errors.fullName))} placeholder={t("Your name")} autoComplete="name" /></Field>
-                      <Field label={t("Mobile number *")} id="mobileNumber" error={touched.mobileNumber ? errors.mobileNumber : undefined}><input id="mobileNumber" value={form.mobileNumber} onChange={(e) => setField("mobileNumber", e.target.value)} onBlur={() => touch("mobileNumber")} className={inputClass(!!(touched.mobileNumber && errors.mobileNumber))} placeholder={t("e.g. 9876543210")} inputMode="tel" autoComplete="tel" /></Field>
+                      <Field label={t("Mobile number *")} id="mobileNumber" error={touched.mobileNumber ? errors.mobileNumber : undefined}><input id="mobileNumber" value={form.mobileNumber} onChange={(e) => setField("mobileNumber", e.target.value.replace(/\D/g, "").slice(0, 10))} onBlur={() => touch("mobileNumber")} className={inputClass(!!(touched.mobileNumber && errors.mobileNumber))} placeholder={t("e.g. 9876543210")} inputMode="numeric" autoComplete="tel" maxLength={10} /></Field>
                       <Field label={t("Age *")} id="age" error={touched.age ? errors.age : undefined}><input id="age" type="number" min={1} max={120} value={form.age} onChange={(e) => setField("age", e.target.value)} onBlur={() => touch("age")} className={inputClass(!!(touched.age && errors.age))} placeholder={t("Years")} inputMode="numeric" /></Field>
                       <Field label={t("Gender *")} id="gender" error={touched.gender ? errors.gender : undefined}>
                         <select id="gender" value={form.gender} onChange={(e) => setField("gender", e.target.value)} onBlur={() => touch("gender")} className={inputClass(!!(touched.gender && errors.gender))}>
-                          <option value="">{t("Select gender")}</option><option value="Female">{t("Female")}</option><option value="Male">{t("Male")}</option><option value="Other">{t("Other")}</option><option value="Prefer not to say">{t("Prefer not to say")}</option>
+                          <option value="">{t("Select gender")}</option><option value="Female">{t("Female")}</option><option value="Male">{t("Male")}</option>
                         </select>
                       </Field>
                     </div>
@@ -449,18 +542,20 @@ export default function ScoreQuestionnaire() {
                     <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">{t("Step {n} of 4", { n: 3 })}</p>
                     <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">{t("Lifestyle assessment (21 questions)")}</h2>
                     <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">{t("Choose Yes or No based on your usual routine. Do you consume/ practice?")}</p>
-                    <div className={`mt-6 flex flex-wrap items-center justify-between gap-3 border px-4 py-3 ${BAND_STYLE[lifestyleBand.status]}`}>
-                      <div>
-                        <p className="text-sm font-medium">{t(lifestyleBand.label)}</p>
+                    {answerError && (
+                      <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        {answerError}
                       </div>
-                      <span className="font-[var(--font-serif)] text-3xl">{lifestyleScore}<span className="text-base opacity-70"> / 21</span></span>
-                    </div>
+                    )}
                     <div className="mt-6 space-y-3">
                       {LIFESTYLE_QUESTIONS.map((q, index) => {
-                        const yesValue = index < 7 ? 0 : 1; const noValue = index < 7 ? 1 : 0;
                         const qText = language === "hi" ? q.hi : q.en;
+                        const options: Array<{ label: string; value: YesNo }> = [
+                          { label: t("Yes"), value: 1 },
+                          { label: t("No"), value: 0 },
+                        ];
                         return (
-                          <fieldset key={index} className={`grid gap-4 border px-4 py-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center ${questionRowStyle(index)}`}>
+                          <fieldset key={index} className={`grid gap-4 border px-4 py-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center ${questionRowStyle(index)} ${answerError && answers[index] === null ? "ring-1 ring-red-400" : ""}`}>
                             <legend className="sr-only">{t("Question {n}", { n: index + 1 })}</legend>
                             <div className="grid grid-cols-[30px_minmax(0,1fr)] gap-3">
                               <span className="pt-0.5 font-[var(--font-serif)] text-sm text-[var(--sutra-sand)]">{String(index + 1).padStart(2, "0")}</span>
@@ -469,11 +564,20 @@ export default function ScoreQuestionnaire() {
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
-                              {[[t("Yes"), yesValue], [t("No"), noValue]].map(([label, value]) => {
+                              {options.map(({ label, value }) => {
                                 const selected = answers[index] === value;
                                 return (
-                                  <label key={String(label)} className="cursor-pointer">
-                                    <input type="radio" name={`q-${index}`} className="peer sr-only" checked={selected} onChange={() => setAnswers((prev) => prev.map((a, i) => (i === index ? Number(value) : a)))} />
+                                  <label key={label} className="cursor-pointer">
+                                    <input
+                                      type="radio"
+                                      name={`q-${index}`}
+                                      className="peer sr-only"
+                                      checked={selected}
+                                      onChange={() => {
+                                        setAnswers((prev) => prev.map((a, i) => (i === index ? value : a)));
+                                        setAnswerError("");
+                                      }}
+                                    />
                                     <span className={`flex min-h-10 items-center justify-center border px-3 text-sm font-medium ${selected ? "border-[var(--sutra-teal)] bg-[var(--sutra-teal)] text-white" : "border-[var(--sutra-border-strong)] bg-white text-[var(--sutra-muted)] hover:border-[var(--sutra-teal)]"}`}>{label}</span>
                                   </label>
                                 );
@@ -490,7 +594,7 @@ export default function ScoreQuestionnaire() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--sutra-muted)]">{t("Step {n} of 4", { n: 4 })}</p>
                     <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl">{t("Review & save your report")}</h2>
-                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">{t("Check your details. When you save, a Patient ID and a text health report will be generated.")}</p>
+                    <p className="mt-3 text-sm leading-6 text-[var(--sutra-muted)]">{t("Check your details. When you save, your complete personalized health report will be generated.")}</p>
                     <div className="mt-8 grid gap-6 lg:grid-cols-2">
                       <ReviewBlock title={t("Personal details")}>
                         <ReviewRow label={t("Name")} value={form.fullName || "-"} /><ReviewRow label={t("Mobile")} value={form.mobileNumber || "-"} />
@@ -501,7 +605,7 @@ export default function ScoreQuestionnaire() {
                         <ReviewRow label={t("Heart rate")} value={form.heartRate ? `${form.heartRate} BPM` : "-"} />
                         <ReviewRow label={t("Weight / Height")} value={`${form.weightKg || "-"} kg / ${form.heightCm || "-"} cm`} />
                         <ReviewRow label={t("BMI")} value={bmi !== null ? `${bmi.toFixed(2)} (${bmiCategory ? t(bmiCategory) : "-"})` : "-"} />
-                        <ReviewRow label={t("Lifestyle score")} value={`${lifestyleScore} / 21`} />
+                        <ReviewRow label={t("Lifestyle score")} value={lifestyleScore !== null && lifestyleBand ? `${lifestyleScore} / 21 (${t(lifestyleBand.label)})` : "-"} />
                       </ReviewBlock>
                     </div>
                     <div className="mt-6">
@@ -531,42 +635,127 @@ export default function ScoreQuestionnaire() {
             )}
 
             {result && (
-              <div id="report-result" className="mt-8 scroll-mt-24 border border-[var(--sutra-border-strong)] bg-white p-5 sm:p-8">
-                <div className="flex flex-col gap-4 border-b border-[var(--sutra-border)] pb-6 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#2F7A5E]">{t("Registration successful")}</p>
-                    <h2 className="mt-2 font-[var(--font-serif)] text-3xl sm:text-4xl text-[var(--sutra-ink)]">{t("Your health report is ready")}</h2>
-                    <p className="mt-2 text-sm text-[var(--sutra-muted)]">{t("Your details were saved securely. You can share the report on WhatsApp or copy it.")}</p>
-                  </div>
-                  <div className="border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] px-4 py-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">{t("Patient ID")}</p>
-                    <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-teal)]">{result.patientCode}</p>
-                  </div>
-                </div>
-                <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">{t("Complete health report")}</p>
-                    <textarea readOnly value={result.reportText} className="mt-3 min-h-[420px] w-full rounded-none border border-[var(--sutra-border-strong)] bg-[#FCFCFA] p-4 font-mono text-[13px] leading-6 text-[var(--sutra-ink)] outline-none" aria-label={t("Health report text")} />
-                    <p className="mt-3 text-xs leading-5 text-[var(--sutra-muted)]">{t("Review the message before sending. WhatsApp will open the Sutra Health chat with this report pre-filled — you must press Send yourself.")}</p>
-                  </div>
-                  <div className="space-y-3">
-                    <button type="button" onClick={handleWhatsAppShare} className="inline-flex min-h-12 w-full items-center justify-center bg-[#1F8F5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#18734C]">{t("Share on WhatsApp")}</button>
-                    <button type="button" onClick={handleCopy} className="inline-flex min-h-12 w-full items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-semibold text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">{copied ? t("Copied") : t("Copy report")}</button>
-                    <button type="button" onClick={startEdit} className="inline-flex min-h-12 w-full items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-medium text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">{t("Edit details")}</button>
-                    <div className="border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] p-4 text-xs leading-5 text-[var(--sutra-muted)]">
-                      <p className="font-semibold text-[var(--sutra-ink)]">{t("Privacy")}</p>
-                      <p className="mt-1">{t("No private report link is created. The report is shared only as text when you choose to send it.")}</p>
+              <div id="report-result" className="mt-8 scroll-mt-24">
+                <div className="border border-[var(--sutra-border-strong)] bg-white p-5 sm:p-8">
+                  <div className="flex flex-col gap-4 border-b border-[var(--sutra-border)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                      <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.15em] text-[#2F7A5E]">
+                        <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
+                        {t("Registration successful")}
+                      </p>
+                      <h2 className="mt-2 font-[var(--font-serif)] text-3xl text-[var(--sutra-ink)] sm:text-4xl">{t("Your report is ready")}</h2>
+                      <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--sutra-muted)]">
+                        {t("Your answers were saved securely. Your complete personalized report includes food and nutrition advice for all 14 food parameters, lifestyle advice for all 7 lifestyle parameters, an improvement plan and a 30-day plan.")}
+                      </p>
+                    </div>
+                    <div className="shrink-0 border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] px-4 py-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--sutra-muted)]">{t("Patient ID")}</p>
+                      <p className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--sutra-teal)]">{result.patientCode}</p>
                     </div>
                   </div>
-                </div>
 
-                <div className="mt-6 border border-emerald-200 bg-emerald-50 p-5 sm:p-6">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">{t(getWelcomeTitle(language))}</p>
-                  <p className="mt-2 text-sm leading-6 text-emerald-900">{t(getWelcomeMessage(language))}</p>
-                  <Link href="/book-appointment" className="mt-4 inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)]">
-                    {t("Book a consultation")}
-                    <span aria-hidden="true" className="ml-2">→</span>
-                  </Link>
+                  <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="border border-[var(--sutra-border)] bg-[#F7F9F7] p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--sutra-muted)]">{t("Overall lifestyle score")}</p>
+                      <p className="mt-1 font-[var(--font-serif)] text-3xl text-[var(--sutra-teal)]">
+                        {result.report.overall.score}
+                        <span className="font-sans text-sm text-[var(--sutra-muted)]"> / 21 ({result.report.overall.percentage}%)</span>
+                      </p>
+                    </div>
+                    <div className="border border-[var(--sutra-border)] bg-[#F7F9F7] p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--sutra-muted)]">{t("Overall health assessment")}</p>
+                      <p className="mt-1 inline-flex items-center gap-2 text-xl font-bold text-[var(--sutra-teal)]">
+                        {result.report.overall.categoryLabel}
+                      </p>
+                    </div>
+                    <div className="border border-[var(--sutra-border)] bg-[#F7F9F7] p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--sutra-muted)]">{t("Healthy habits followed")}</p>
+                      <p className="mt-1 font-[var(--font-serif)] text-3xl text-[#2F7A5E]">{result.report.overall.healthyCount}<span className="font-sans text-sm text-[var(--sutra-muted)]"> / 21</span></p>
+                    </div>
+                    <div className="border border-[var(--sutra-border)] bg-[#F7F9F7] p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--sutra-muted)]">{t("Areas needing improvement")}</p>
+                      <p className="mt-1 font-[var(--font-serif)] text-3xl text-[#8A5A12]">{result.report.overall.improvementCount}<span className="font-sans text-sm text-[var(--sutra-muted)]"> / 21</span></p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-[var(--sutra-border)] bg-white px-4 py-3 text-xs text-[var(--sutra-muted)]">
+                    <span>{t("Assessment ID")}: <strong className="font-semibold text-[var(--sutra-ink)]">{result.assessmentId}</strong></span>
+                    <span>{result.report.labels.assessmentDate}: <strong className="font-semibold text-[var(--sutra-ink)]">{result.report.patient.assessmentDateLabel}</strong></span>
+                  </div>
+
+                  {actionError && (
+                    <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                      {actionError}
+                    </div>
+                  )}
+
+                  <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <button
+                      type="button"
+                      onClick={toggleFullReport}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 bg-[var(--sutra-teal)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)]"
+                      aria-expanded={showFullReport}
+                      aria-controls="full-report-panel"
+                    >
+                      <FileText size={17} strokeWidth={1.9} aria-hidden="true" />
+                      {showFullReport ? t("Hide Full Report") : t("View Full Report")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadPdf}
+                      disabled={downloadingPdf}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-semibold text-[var(--sutra-ink)] transition-colors hover:bg-[var(--sutra-pale-sage)] disabled:opacity-60"
+                    >
+                      <Download size={17} strokeWidth={1.9} aria-hidden="true" />
+                      {downloadingPdf ? t("Preparing PDF... {percent}%", { percent: pdfProgress }) : t("Download PDF")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePrintReport}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-semibold text-[var(--sutra-ink)] transition-colors hover:bg-[var(--sutra-pale-sage)]"
+                    >
+                      <Printer size={17} strokeWidth={1.9} aria-hidden="true" />
+                      {t("Print Report")}
+                    </button>
+                    <button type="button" onClick={handleWhatsAppShare} className="inline-flex min-h-12 items-center justify-center bg-[#1F8F5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#18734C]">{t("Share on WhatsApp")}</button>
+                    <button type="button" onClick={handleCopy} className="inline-flex min-h-12 items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-semibold text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">{copied ? t("Copied") : t("Copy report")}</button>
+                    <button type="button" onClick={startEdit} className="inline-flex min-h-12 items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-medium text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">{t("Edit details")}</button>
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-[var(--sutra-muted)]">
+                    {t("Open the full report to review every section. Download PDF or print works for the entire report.")}
+                  </p>
+
+                  <details className="mt-5 border border-[var(--sutra-border)] bg-[#FCFCFA] p-4">
+                    <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-[var(--sutra-muted)]">
+                      {t("Plain text report")}
+                    </summary>
+                    <textarea
+                      readOnly
+                      value={result.reportText}
+                      className="mt-3 min-h-[260px] w-full border border-[var(--sutra-border-strong)] bg-white p-3 font-mono text-xs leading-5 text-[var(--sutra-ink)] outline-none"
+                      aria-label={t("Health report text")}
+                    />
+                  </details>
+
+                  <div className="mt-6 border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] p-4 text-xs leading-5 text-[var(--sutra-muted)]">
+                    <p className="font-semibold text-[var(--sutra-ink)]">{t("Privacy")}</p>
+                    <p className="mt-1">{t("No private report link is created. The report is shared only when you choose to download, print or share it as text.")}</p>
+                  </div>
+
+                  {showFullReport && (
+                    <div id="full-report-panel" className="mt-8 scroll-mt-24">
+                      <LifestyleReportView report={result.report} />
+                    </div>
+                  )}
+
+                  <div className="mt-6 border border-emerald-200 bg-emerald-50 p-5 sm:p-6">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">{t(getWelcomeTitle(language))}</p>
+                    <p className="mt-2 text-sm leading-6 text-emerald-900">{t(getWelcomeMessage(language))}</p>
+                    <Link href="/book-appointment" className="mt-4 inline-flex min-h-11 items-center justify-center bg-[var(--sutra-teal)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--sutra-teal-hover)]">
+                      {t("Book a consultation")}
+                      <span aria-hidden="true" className="ml-2">→</span>
+                    </Link>
+                  </div>
                 </div>
               </div>
             )}

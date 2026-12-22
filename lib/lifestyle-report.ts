@@ -1,109 +1,272 @@
-export type ReportLanguage = "en" | "hi";
+import {
+  QUESTION_GUIDANCE,
+  REPORT_LABELS,
+  type ReportLanguage,
+  type YesNo,
+  type ReportLabels,
+} from "./report-content";
 
+export type { ReportLanguage, YesNo, ReportLabels } from "./report-content";
+
+export type LifestyleCategory = "POOR" | "AVERAGE" | "GOOD";
 export type ScaleStatus = "green" | "yellow" | "red";
+export type PriorityLevel = "high" | "moderate";
 
-/*
- * Questions 0-6 are habits to avoid: answering "No" is the healthy choice.
- * Questions 7-20 are habits to adopt: answering "Yes" is the healthy choice.
- *
- * When the answer is not the healthy choice, the question's impact decides
- * whether it is a moderate (yellow) or high-priority (red) concern.
- */
-const QUESTION_IMPACT: ("high" | "moderate")[] = [
-  "high",    // deep fried foods
-  "high",    // processed / packaged food
-  "moderate", // confectionery
-  "high",    // carbonated drinks
-  "moderate", // caffeinated drinks
-  "moderate", // red meat
-  "high",    // alcohol
-  "high",    // vegetables
-  "moderate", // fruits
-  "moderate", // cereals
-  "moderate", // pulses
-  "moderate", // dairy
-  "moderate", // oils and fats
-  "moderate", // sugars in moderation
-  "high",    // daily activity
-  "moderate", // sun exposure
-  "high",    // healthy body weight
-  "moderate", // water
-  "high",    // stress and sleep
-  "high",    // addiction
-  "moderate", // meal times
-];
+export type LifestyleQuestion = { en: string; hi: string };
 
-const FOCUS_TIPS: Record<ReportLanguage, string[]> = {
-  en: [
-    "Limit deep fried snacks to occasional.",
-    "Choose fresh foods over packaged snacks.",
-    "Keep sweets and chocolates to small portions.",
-    "Replace carbonated drinks with water or buttermilk.",
-    "Keep tea and coffee moderate; go easy on sugar.",
-    "Reduce red meat and add more plant protein.",
-    "Avoid alcohol; ask for support if you need it.",
-    "Add seasonal vegetables to every meal.",
-    "Eat one seasonal fruit daily.",
-    "Choose whole grains and millets over refined cereals.",
-    "Include pulses, beans and sprouts daily.",
-    "Include curd or buttermilk regularly.",
-    "Cook with little oil; prefer steaming or boiling.",
-    "Keep jaggery, honey and dried fruit in moderation.",
-    "Walk, exercise or practise yoga for 30 minutes daily.",
-    "Get a few minutes of morning sun safely.",
-    "Work steadily towards a healthy body weight.",
-    "Drink adequate water through the day.",
-    "Prioritise sleep and simple stress-care habits.",
-    "Stay away from tobacco, alcohol and excess screen time.",
-    "Fix meal times and avoid overeating.",
-  ],
-  hi: [
-    "डीप फ्राइड स्नैक्स सीमित मात्रा में रखें।",
-    "पैकेज्ड स्नैक्स की जगह ताज़ा भोजन चुनें।",
-    "मिठाई और चॉकलेट थोड़ी मात्रा में रखें।",
-    "कार्बोनेटेड ड्रिंक्स की जगह पानी या छाछ लें।",
-    "चाय और कॉफी संयमित रखें; चीनी कम करें।",
-    "रेड मीट कम करें और पौधे से प्रोटीन बढ़ाएँ।",
-    "शराब से बचें; ज़रूरत हो तो सहायता माँगें।",
-    "हर भोजन में मौसमी सब्ज़ियाँ जोड़ें।",
-    "रोज़ एक मौसमी फल खाएँ।",
-    "रिफाइंड अनाज की जगह साबुत अनाज और मिलेट चुनें।",
-    "रोज़ दालें, बीन्स और अंकुरित अनाज शामिल करें।",
-    "नियमित रूप से दही या छाछ शामिल करें।",
-    "कम तेल में पकाएँ; भाप या उबालना पसंद करें।",
-    "गुड़, शहद और सूखे फल संयमित मात्रा में लें।",
-    "रोज़ 30 मिनट टहलें, व्यायाम या योग करें।",
-    "सुरक्षित रूप से सुबह कुछ मिनट धूप लें।",
-    "स्वस्थ शरीर वज़न की ओर निरंतर कदम बढ़ाएँ।",
-    "दिन भर पर्याप्त पानी पिएँ।",
-    "नींद और सरल तनाव-राहत आदतों को प्राथमिकता दें।",
-    "तम्बाकू, शराब और अधिक स्क्रीन समय से दूर रहें।",
-    "भोजन का समय निश्चित रखें और अधिक भोजन से बचें।",
-  ],
+export type ReportAdviceItem = {
+  number: number;
+  index: number;
+  title: string;
+  question: string;
+  answer: "Yes" | "No";
+  answerLabel: string;
+  healthy: boolean;
+  needsImprovement: boolean;
+  status: ScaleStatus;
+  statusLabel: string;
+  impact: PriorityLevel;
+  assessment: string;
+  advice: string;
+  quickAction: string;
+  alternatives: string[];
+  dailyActions: string[];
+  benefit: string;
 };
+
+export type ReportPriority = {
+  rank: number;
+  number: number;
+  index: number;
+  title: string;
+  priority: PriorityLevel;
+  priorityLabel: string;
+  why: string;
+  action: string;
+};
+
+export type ReportPlanSection = {
+  title: string;
+  advice: string;
+  actions: string[];
+};
+
+export type RoutineStep = {
+  time: string;
+  title: string;
+  detail: string;
+};
+
+export type PositiveHabit = {
+  number: number;
+  index: number;
+  title: string;
+  question: string;
+  answerLabel: string;
+  currentHabit: string;
+  encouragement: string;
+  whyItMatters: string;
+};
+
+export type WeekPlan = {
+  week: number;
+  title: string;
+  focus: string;
+  actions: string[];
+};
+
+export type ReportFinalSummary = {
+  currentAssessment: string;
+  majorDietaryConcerns: string;
+  positiveHabits: string;
+  priorityImprovements: string[];
+  followUp: string;
+};
+
+export type ReportPatient = {
+  name: string;
+  age: number | null;
+  gender: string | null;
+  patientCode: string;
+  assessmentId: string;
+  assessmentDate: string;
+  assessmentDateLabel: string;
+};
+
+export type ReportOverall = {
+  score: number;
+  maxScore: 21;
+  percentage: number;
+  category: LifestyleCategory;
+  categoryLabel: string;
+  status: ScaleStatus;
+  title: string;
+  explanation: string;
+  healthyCount: number;
+  improvementCount: number;
+};
+
+export type LifestyleReport = {
+  language: ReportLanguage;
+  title: string;
+  subtitle: string;
+  labels: ReportLabels;
+  patient: ReportPatient;
+  overall: ReportOverall;
+  foodAdvice: ReportAdviceItem[];
+  lifestyleAdvice: ReportAdviceItem[];
+  plan: {
+    intro: string;
+    topPriorities: ReportPriority[];
+    topPrioritiesEmpty: string;
+    dailyFoodPlan: string[];
+    activity: ReportPlanSection;
+    hydration: ReportPlanSection;
+    sleep: ReportPlanSection;
+    stress: ReportPlanSection;
+    routine: RoutineStep[];
+  };
+  positiveHabits: PositiveHabit[];
+  positiveHabitsIntro: string;
+  thirtyDayPlan: WeekPlan[];
+  finalSummary: ReportFinalSummary;
+  disclaimer: string;
+};
+
+export type BuildLifestyleReportInput = {
+  answers: YesNo[];
+  language: ReportLanguage;
+  patient: {
+    name: string;
+    age?: number | null;
+    gender?: string | null;
+    patientCode: string;
+    assessmentId: string;
+    assessmentDate: string;
+  };
+};
+
+export const MAX_LIFESTYLE_SCORE = 21;
+export const FOOD_QUESTION_COUNT = 14;
+
+/** Raw answer is Yes when the patient chose Yes (1). */
+export function isYes(answer: YesNo): boolean {
+  return answer === 1;
+}
+
+/**
+ * A healthy answer gives one point:
+ * - Questions 1-7 (index 0-6): Yes = 0 points, No = 1 point.
+ * - Questions 8-21 (index 7-20): Yes = 1 point, No = 0 points.
+ */
+export function isHealthyAnswer(index: number, answer: YesNo): boolean {
+  return index < 7 ? answer === 0 : answer === 1;
+}
+
+export function getAnswerPoints(index: number, answer: YesNo): 0 | 1 {
+  return isHealthyAnswer(index, answer) ? 1 : 0;
+}
+
+/** Server-side scoring rule for all 21 raw Yes/No answers. */
+export function calculateLifestyleScore(answers: YesNo[]): number {
+  let score = 0;
+  for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
+    const answer: YesNo = answers[index] === 1 ? 1 : 0;
+    score += getAnswerPoints(index, answer);
+  }
+  return score;
+}
+
+export function getLifestyleCategory(score: number): LifestyleCategory {
+  if (score <= 7) return "POOR";
+  if (score <= 14) return "AVERAGE";
+  return "GOOD";
+}
+
+export function getScorePercentage(score: number): number {
+  return Math.round((Math.max(0, Math.min(MAX_LIFESTYLE_SCORE, score)) / MAX_LIFESTYLE_SCORE) * 100);
+}
+
+export function getCategoryLabel(category: LifestyleCategory, labels: ReportLabels): string {
+  if (category === "POOR") return labels.categoryPoor;
+  if (category === "AVERAGE") return labels.categoryAverage;
+  return labels.categoryGood;
+}
+
+/** Raw Yes/No answer for a question, derived from the stored point value (1 = healthy). */
+export function storedPointToAnswer(index: number, point: number): YesNo {
+  const healthy = Boolean(point);
+  if (index < 7) return healthy ? 0 : 1;
+  return healthy ? 1 : 0;
+}
+
+/** Convert raw answers into the 1 = healthy habit point format stored in health_records.lifestyle_answers. */
+export function answersToStoredPoints(answers: YesNo[]): YesNo[] {
+  return answers.map((answer, index) => (isHealthyAnswer(index, answer) ? 1 : 0));
+}
+
+/** Convert stored health_records.lifestyle_answers back to raw Yes/No answers. */
+export function storedPointsToAnswers(points: number[] | null | undefined): YesNo[] | null {
+  if (!Array.isArray(points) || points.length !== MAX_LIFESTYLE_SCORE) return null;
+  return points.map((point, index) => storedPointToAnswer(index, Number(point) ? 1 : 0));
+}
+
+/** Validate that a payload contains exactly 21 Yes/No answers. */
+export function parseYesNoAnswers(value: unknown): YesNo[] | null {
+  if (!Array.isArray(value) || value.length !== MAX_LIFESTYLE_SCORE) return null;
+  const answers: YesNo[] = [];
+  for (const entry of value) {
+    if (entry === 0 || entry === false) answers.push(0);
+    else if (entry === 1 || entry === true) answers.push(1);
+    else return null;
+  }
+  return answers;
+}
+
+/** Visual status used by the report/UI. `answer` must be the raw Yes/No answer. */
+export function getAnswerStatus(index: number, answer: YesNo): ScaleStatus {
+  if (isHealthyAnswer(index, answer)) return "green";
+  return QUESTION_GUIDANCE[index]?.impact === "high" ? "red" : "yellow";
+}
+
+export function getScoreBand(score: number, language: ReportLanguage) {
+  const category = getLifestyleCategory(score);
+  const labels = REPORT_LABELS[language];
+  return {
+    status: (category === "POOR" ? "red" : category === "AVERAGE" ? "yellow" : "green") as ScaleStatus,
+    category,
+    label: getCategoryLabel(category, labels),
+  };
+}
+
+export function formatAssessmentDate(iso: string, language: ReportLanguage): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(language === "hi" ? "hi-IN" : "en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
 
 const COPY = {
   en: {
-    green: "Healthy habits",
-    yellow: "Moderate risk",
-    red: "High priority",
     section: "Lifestyle Assessment",
     overall: "Overall Score",
-    celebration: (count: number) =>
-      `You are already following ${count} healthy habits. Keep them going.`,
+    celebration: (count: number) => `You are already following ${count} healthy habits. Keep them going.`,
     focus: "Focus Areas",
     welcomeTitle: "Welcome to a healthier you!",
     welcome:
       "Small, steady steps make the biggest difference. We are glad you took this first step — keep going, and our team is here to support you whenever you are ready.",
   },
   hi: {
-    green: "स्वस्थ आदतें",
-    yellow: "मध्यम जोखिम",
-    red: "प्राथमिकता वाला",
     section: "जीवनशैली मूल्यांकन",
     overall: "कुल स्कोर",
-    celebration: (count: number) =>
-      `आप पहले से ही ${count} स्वस्थ आदतें अपना रहे हैं। इसे जारी रखें।`,
+    celebration: (count: number) => `आप पहले से ही ${count} स्वस्थ आदतें अपना रहे हैं। इसे जारी रखें।`,
     focus: "ध्यान देने वाले क्षेत्र",
     welcomeTitle: "एक स्वस्थ आप की ओर स्वागत है!",
     welcome:
@@ -111,84 +274,10 @@ const COPY = {
   },
 } as const;
 
-const BAND = {
-  en: {
-    green: "Strong lifestyle habits",
-    yellow: "Building better habits",
-    red: "Needs attention",
-  },
-  hi: {
-    green: "मज़बूत जीवनशैली आदतें",
-    yellow: "बेहतर आदतें बनाते हुए",
-    red: "ध्यान देने की आवश्यकता",
-  },
-} as const;
-
-export function getAnswerStatus(index: number, value: number): ScaleStatus {
-  const healthy = index < 7 ? value === 0 : value === 1;
-  if (healthy) return "green";
-  return QUESTION_IMPACT[index] === "high" ? "red" : "yellow";
-}
-
-export function countScales(answers: number[]) {
-  const counts = { green: 0, yellow: 0, red: 0 };
-  for (let index = 0; index < 21; index += 1) {
-    counts[getAnswerStatus(index, answers[index] ?? 0)] += 1;
-  }
-  return counts;
-}
-
-export function getScoreBand(score: number, language: ReportLanguage) {
-  if (score >= 15) return { status: "green" as const, label: BAND[language].green };
-  if (score >= 8) return { status: "yellow" as const, label: BAND[language].yellow };
-  return { status: "red" as const, label: BAND[language].red };
-}
-
 export function getWelcomeTitle(language: ReportLanguage) {
   return COPY[language].welcomeTitle;
 }
 
 export function getWelcomeMessage(language: ReportLanguage) {
   return COPY[language].welcome;
-}
-
-/** Lines appended to the shared text report (WhatsApp / copy). */
-export function getLifestyleReportLines(
-  answers: number[] | null | undefined,
-  language: ReportLanguage,
-): string[] {
-  if (!answers || answers.length !== 21) return [];
-
-  const values = answers.map((value) => (value ? 1 : 0));
-  const counts = countScales(values);
-  const score = values.reduce<number>((sum, value) => sum + value, 0);
-  const band = getScoreBand(score, language);
-  const text = COPY[language];
-  const emoji = { green: "🟢", yellow: "🟡", red: "🔴" };
-
-  const focus = values
-    .map((value, index) => ({ index, status: getAnswerStatus(index, value) }))
-    .filter((item) => item.status !== "green")
-    .sort((a, b) => {
-      const rank = { red: 0, yellow: 1, green: 2 };
-      return rank[a.status] - rank[b.status];
-    })
-    .slice(0, 5);
-
-  return [
-    "",
-    text.section,
-    `- ${text.overall}: ${score}/21 — ${emoji[band.status]} ${band.label}`,
-    `- ${emoji.green} ${text.green}: ${counts.green}/21`,
-    `- ${emoji.yellow} ${text.yellow}: ${counts.yellow}/21`,
-    `- ${emoji.red} ${text.red}: ${counts.red}/21`,
-    "",
-    text.celebration(counts.green),
-    "",
-    text.focus,
-    ...focus.map((item) => `- ${FOCUS_TIPS[language][item.index]}`),
-    "",
-    text.welcomeTitle,
-    text.welcome,
-  ];
 }
