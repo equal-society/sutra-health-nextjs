@@ -4,7 +4,7 @@ Separate Node.js + Express backend for the Next.js site in the parent folder.
 
 ## What this backend does
 
-- `POST /api/health-screenings` - saves a patient health screening, generates a Patient ID, calculates BMI, stores the record, and returns a text health report.
+- `POST /api/health-screenings` - saves a patient health screening, generates a Patient ID, calculates BMI, stores the record, and returns the same dynamic 21-point lifestyle report text as the web form (sections A-H, English or Hindi). All 21 `lifestyleAnswers` are required; accepts raw Yes/No answers (`1` = Yes, the default) or legacy healthy-habit points (`1` = healthy). If `lifestyleScore` is present it is used to detect the format, and `lifestyleAnswersFormat: "raw" | "stored"` can be sent explicitly. There is no static report fallback.
 - `GET /api/health-screenings` - admin-only list of screening records (supports `search`, `from`, `to`, `source`, `page`, `limit`; add `format=csv` to export CSV).
 - `POST /api/whatsapp/click` - records WhatsApp button clicks (page URL + timestamp). **Does not collect phone numbers.**
 - `GET /api/admin/whatsapp/*` - protected admin endpoints for dashboard stats/customers/messages.
@@ -53,7 +53,10 @@ Add your admin user in Supabase Auth (Email/Password) and include that email in 
 
 Public:
 
-- `POST /api/health-screenings` - create screening + return report text
+- `POST /api/health-screenings` - create screening + return dynamic `report` and `reportText` (same builder as the web report)
+- `node scripts/backfill-dynamic-reports.mjs` (from `backend/`) - replaces old static `"HEALTH SCREENING REPORT"` texts in `health_records` with the dynamic report built from the saved 21 answers.
+
+> The report modules in `backend/src/report/` are generated from `lib/` so the web and WhatsApp flows stay in sync. After changing content or logic in `lib/lifestyle-report.ts`, `lib/report-builder.ts`, `lib/report-text.ts`, or `lib/report-content/*`, run `node scripts/sync-backend-report.mjs` from the repository root.
 - `POST /api/whatsapp/click` - record WhatsApp button click
 
 Admin (require `Authorization: Bearer <supabase-access-token>` and allowed email):

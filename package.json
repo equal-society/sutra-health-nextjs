@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "sync-backend-report": "node scripts/sync-backend-report.mjs",
     "predev": "node scripts/build-cms-articles.mjs",
     "prebuild": "node scripts/build-cms-articles.mjs",
     "prelint": "node scripts/build-cms-articles.mjs"

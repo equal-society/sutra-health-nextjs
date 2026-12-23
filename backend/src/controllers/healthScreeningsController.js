@@ -1,4 +1,56 @@
-﻿import { supabase, requireSupabase } from "../lib/supabase.js";
+﻿import { randomUUID } from "node:crypto";
+import { supabase, requireSupabase } from "../lib/supabase.js";
+import { buildLifestyleReport } from "../report/report-builder.js";
+import { buildLifestyleReportText } from "../report/report-text.js";
+import {
+  answersToStoredPoints,
+  calculateLifestyleScore,
+  storedPointsToAnswers,
+} from "../report/lifestyle-report.js";
+
+const RAW_ANSWER_FORMATS = new Set(["raw", "yesno", "yes_no", "yes-no", "answers", "raw-answers"]);
+const STORED_ANSWER_FORMATS = new Set([
+  "stored",
+  "points",
+  "healthy",
+  "healthy-points",
+  "healthy_points",
+  "stored-points",
+]);
+
+function normalizeBinaryAnswers(value) {
+  if (!Array.isArray(value) || value.length !== 21) return null;
+  const values = [];
+  for (const entry of value) {
+    if (entry === 0 || entry === "0" || entry === false) values.push(0);
+    else if (entry === 1 || entry === "1" || entry === true) values.push(1);
+    else return null;
+  }
+  return values;
+}
+
+/**
+ * Accept both answer formats:
+ * - raw Yes/No answers (1 = Yes, 0 = No), as sent by the web assessment form
+ * - legacy healthy-habit points (1 = healthy, 0 = needs improvement), as this
+ *   Express endpoint previously stored directly from older callers.
+ * When `lifestyleScore` is supplied it disambiguates the two because the two
+ * interpretations always produce different scores for a 21-value binary list.
+ */
+function resolveRawLifestyleAnswers({ values, clientScore, formatHint }) {
+  if (!values) return null;
+  const hint = typeof formatHint === "string" ? formatHint.trim().toLowerCase() : "";
+  if (RAW_ANSWER_FORMATS.has(hint)) return values;
+  if (STORED_ANSWER_FORMATS.has(hint)) return storedPointsToAnswers(values);
+  if (clientScore !== null && clientScore >= 0 && clientScore <= 21) {
+    const rawScore = calculateLifestyleScore(values);
+    const pointsScore = calculateLifestyleScore(storedPointsToAnswers(values));
+    if (clientScore === rawScore) return values;
+    if (clientScore === pointsScore) return storedPointsToAnswers(values);
+  }
+  // Default to the current web API contract (raw Yes/No answers).
+  return values;
+}
 
 function cleanText(value, max = 500) {
   if (typeof value !== "string") return "";
@@ -25,38 +77,6 @@ function calcBmi(heightCm, weightKg) {
   if (!heightCm || !weightKg || heightCm <= 0 || weightKg <= 0) return null;
   const bmi = weightKg / (heightCm / 100) ** 2;
   return Math.round(bmi * 100) / 100;
-}
-
-function fmtDateTime(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true });
-}
-
-function buildReport({ patientCode, patient, record, createdAt }) {
-  const lines = [];
-  lines.push("HEALTH SCREENING REPORT");
-  lines.push("");
-  lines.push(`Patient ID: ${patientCode}`);
-  lines.push(`Name: ${patient.full_name}`);
-  lines.push(`Age: ${patient.age}`);
-  lines.push(`Gender: ${patient.gender}`);
-  if (patient.location) lines.push(`Location: ${patient.location}`);
-  lines.push("");
-  lines.push("Health Measurements");
-  lines.push(`- Blood Pressure: ${record.systolic_bp ?? "-"}${record.systolic_bp != null && record.diastolic_bp != null ? "/" + record.diastolic_bp : record.diastolic_bp != null ? "/" + record.diastolic_bp : ""} mmHg`);
-  lines.push(`- Heart Rate: ${record.heart_rate ?? "-"} BPM`);
-  lines.push(`- Weight: ${record.weight_kg ?? "-"} kg`);
-  lines.push(`- Height: ${record.height_cm ?? "-"} cm`);
-  lines.push(`- BMI: ${record.bmi ?? "-"}`);
-  if (record.lifestyle_score !== null && record.lifestyle_score !== undefined) {
-    lines.push(`- Lifestyle Assessment Score: ${record.lifestyle_score}/21`);
-  }
-  lines.push("");
-  lines.push(`Report Date: ${fmtDateTime(createdAt)}`);
-  lines.push("");
-  lines.push("Disclaimer: This report contains recorded health measurements and is not a medical diagnosis. Please consult a qualified healthcare professional for interpretation.");
-  return lines.join("\n");
 }
 
 function makePatientCode() {
@@ -106,8 +126,18 @@ export async function createHealthScreening(req, res, next) {
     const existingHealthConditions = optionalText(body.existingHealthConditions, 1000);
     const currentSymptoms = optionalText(body.currentSymptoms, 1000);
     const additionalNotes = optionalText(body.additionalNotes, 1000);
-    const lifestyleScore = toInt(body.lifestyleScore);
-    const lifestyleAnswers = Array.isArray(body.lifestyleAnswers) ? body.lifestyleAnswers.slice(0, 21).map((v) => (Number(v) ? 1 : 0)) : null;
+    const submittedLifestyleScore = toInt(body.lifestyleScore);
+    const language = body.language === "hi" ? "hi" : "en";
+    const hasLifestyleAnswers = body.lifestyleAnswers !== undefined && body.lifestyleAnswers !== null;
+    const binaryAnswers = hasLifestyleAnswers ? normalizeBinaryAnswers(body.lifestyleAnswers) : null;
+    const rawLifestyleAnswers = hasLifestyleAnswers
+      ? resolveRawLifestyleAnswers({
+          values: binaryAnswers,
+          clientScore: submittedLifestyleScore,
+          formatHint:
+            body.lifestyleAnswersFormat ?? body.lifestyleAnswerFormat ?? body.answerFormat,
+        })
+      : null;
 
     // Validation
     const errors = [];
@@ -123,15 +153,32 @@ export async function createHealthScreening(req, res, next) {
     if (heartRate !== null && (heartRate < 30 || heartRate > 220)) errors.push("Heart rate must be between 30 and 220.");
     if (weightKg !== null && (weightKg < 10 || weightKg > 300)) errors.push("Weight must be between 10 and 300 kg.");
     if (heightCm !== null && (heightCm < 50 || heightCm > 250)) errors.push("Height must be between 50 and 250 cm.");
-    if (lifestyleScore !== null && (lifestyleScore < 0 || lifestyleScore > 21)) errors.push("Lifestyle score must be between 0 and 21.");
-    if (lifestyleAnswers && lifestyleAnswers.length !== 21) errors.push("Lifestyle answers must contain 21 values.");
+    if (submittedLifestyleScore !== null && (submittedLifestyleScore < 0 || submittedLifestyleScore > 21)) errors.push("Lifestyle score must be between 0 and 21.");
+    if (!hasLifestyleAnswers) {
+      errors.push("All 21 lifestyle answers are required to generate the dynamic report.");
+    } else if (!Array.isArray(body.lifestyleAnswers) || body.lifestyleAnswers.length !== 21) {
+      errors.push("Lifestyle answers must contain 21 values.");
+    } else if (!binaryAnswers) {
+      errors.push("Lifestyle answers must be 0 or 1.");
+    }
 
     if (errors.length > 0) {
       return res.status(400).json({ success: false, error: errors[0], errors });
     }
 
+    if (!rawLifestyleAnswers) {
+      return res.status(400).json({
+        success: false,
+        error: "All 21 lifestyle answers are required to generate the dynamic report.",
+        errors: ["All 21 lifestyle answers are required to generate the dynamic report."],
+      });
+    }
+
+    const lifestyleScore = calculateLifestyleScore(rawLifestyleAnswers);
+    const lifestyleAnswers = answersToStoredPoints(rawLifestyleAnswers);
     const bmi = calcBmi(heightCm, weightKg);
     const createdAt = new Date().toISOString();
+    const assessmentId = randomUUID();
 
     const patient = await insertPatientWithUniqueCode({
       full_name: fullName,
@@ -143,7 +190,9 @@ export async function createHealthScreening(req, res, next) {
     });
 
     const recordPayload = {
+      id: assessmentId,
       patient_id: patient.id,
+      created_at: createdAt,
       systolic_bp: systolic,
       diastolic_bp: diastolic,
       heart_rate: heartRate,
@@ -159,12 +208,21 @@ export async function createHealthScreening(req, res, next) {
       report_text: "",
     };
 
-    const reportText = buildReport({
-      patientCode: patient.patient_code,
-      patient,
-      record: recordPayload,
-      createdAt,
+    // Always use the same dynamic 21-point report builder as the web form so
+    // the WhatsApp flow receives the complete personalized report text.
+    const report = buildLifestyleReport({
+      answers: rawLifestyleAnswers,
+      language,
+      patient: {
+        name: fullName,
+        age,
+        gender,
+        patientCode: patient.patient_code,
+        assessmentId,
+        assessmentDate: createdAt,
+      },
     });
+    const reportText = buildLifestyleReportText(report);
     recordPayload.report_text = reportText;
 
     const { data: record, error: recordError } = await supabase
@@ -201,8 +259,12 @@ export async function createHealthScreening(req, res, next) {
         id: record.id,
         bmi,
         lifestyleScore,
+        lifestylePercentage: report.overall.percentage,
+        lifestyleCategory: report.overall.categoryLabel,
+        answers: rawLifestyleAnswers,
         createdAt: record.created_at,
       },
+      report,
       reportText,
     });
   } catch (err) {
