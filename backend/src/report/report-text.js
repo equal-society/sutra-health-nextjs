@@ -5,7 +5,7 @@ function tr(language, en, hi) {
 }
 /** Complete, portable plain-text version of the structured lifestyle report. */
 export function buildLifestyleReportText(report) {
-    const { labels, language, patient, overall, summary, recommendations, nextSteps } = report;
+    const { labels, language, patient, overall, summary, advice } = report;
     const lines = [];
     lines.push(`*${report.title.toUpperCase()}*`);
     lines.push(report.subtitle);
@@ -26,52 +26,26 @@ export function buildLifestyleReportText(report) {
     lines.push(overall.title);
     lines.push(summary.statusText);
     lines.push(summary.improvementSummary);
-    if (summary.focusAreas.length > 0) {
-        lines.push(`${labels.focusAreasLabel}: ${summary.focusAreas.join(", ")}`);
-    }
     lines.push(`${labels.healthyHabitsCount}: ${overall.healthyCount} / ${overall.maxScore}`);
     lines.push(`${labels.improvementAreasCount}: ${overall.improvementCount} / ${overall.maxScore}`);
     lines.push("");
-    lines.push(`*C. ${labels.recommendationsHeading}*`);
-    if (recommendations.length === 0) {
-        lines.push(labels.recommendationsEmpty);
+    lines.push(`*C. ${labels.adviceHeading}*`);
+    if (advice.length === 0) {
+        lines.push(labels.adviceEmpty);
     }
     else {
-        lines.push(report.recommendationsIntro);
-        for (const category of recommendations) {
-            lines.push("");
-            lines.push(`*${category.title}*`);
-            category.items.forEach((item, itemIndex) => {
-                lines.push(`${itemIndex + 1}. ${item.title} (${item.priorityLabel})`);
-                lines.push(`   ${item.advice}`);
-                if (item.actions.length > 0) {
-                    lines.push(`   ${labels.actionsLabel}:`);
-                    for (const action of item.actions)
-                        lines.push(`   - ${action}`);
-                }
-            });
-        }
+        lines.push(report.adviceIntro);
+        advice.forEach((item, itemIndex) => {
+            lines.push(`${itemIndex + 1}. ${item.title}`);
+            lines.push(`   ${item.advice}`);
+        });
     }
     lines.push("");
     lines.push(`*D. ${labels.positiveHeading}*`);
-    lines.push(report.positiveHabitsIntro);
-    for (const habit of report.positiveHabits) {
-        lines.push(`- ${habit.label}`);
-    }
+    lines.push(report.positiveMessage);
     lines.push("");
     lines.push(`*E. ${labels.nextStepsHeading}*`);
-    lines.push(nextSteps.intro);
-    if (nextSteps.steps.length > 0) {
-        nextSteps.steps.forEach((step, index) => {
-            lines.push(`${index + 1}. ${step.title}`);
-            lines.push(`   ${step.detail}`);
-        });
-    }
-    else {
-        lines.push(`- ${nextSteps.allHealthyMessage}`);
-    }
-    lines.push("");
-    lines.push(`*${labels.nextStepsFollowUp}:* ${nextSteps.followUp}`);
+    lines.push(report.nextStepsMessage);
     lines.push("");
     lines.push(`${labels.disclaimerHeading}: ${report.disclaimer}`);
     lines.push("");

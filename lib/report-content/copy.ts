@@ -20,19 +20,14 @@ export type ReportLabels = {
   improvementAreasCount: string;
   summaryHeading: string;
   statusLabel: string;
-  focusAreasLabel: string;
-  recommendationsHeading: string;
-  recommendationsEmpty: string;
-  actionsLabel: string;
+  adviceHeading: string;
+  adviceEmpty: string;
   positiveHeading: string;
   positiveEmpty: string;
   nextStepsHeading: string;
-  nextStepsFollowUp: string;
   nextStepsAllHealthy: string;
   disclaimerHeading: string;
   disclaimer: string;
-  priorityHigh: string;
-  priorityModerate: string;
   categoryPoor: string;
   categoryAverage: string;
   categoryGood: string;
@@ -59,22 +54,16 @@ const EN: ReportLabels = {
   improvementAreasCount: "Areas needing improvement",
   summaryHeading: "Health Assessment Summary",
   statusLabel: "Wellness status",
-  focusAreasLabel: "Focus areas",
-  recommendationsHeading: "Personalised Recommendations",
-  recommendationsEmpty:
-    "No improvement areas were identified. All assessed habits are currently healthy.",
-  actionsLabel: "Action steps",
+  adviceHeading: "Basic Health Advice",
+  adviceEmpty: "You are doing good. No unhealthy habits were found.",
   positiveHeading: "Positive Health Habits",
   positiveEmpty: "No healthy habits were recorded in this assessment yet.",
   nextStepsHeading: "Next Steps",
-  nextStepsFollowUp: "Follow-up recommendation",
   nextStepsAllHealthy:
-    "All assessed habits are healthy. Keep up your current routine and repeat the assessment after 30 days.",
+    "You are doing good. Keep up your healthy routine and repeat this assessment after 30 days.",
   disclaimerHeading: "Important Note & Disclaimer",
   disclaimer:
     "This report is a lifestyle assessment prepared for education and self-reflection. It is not a medical diagnosis, and it does not replace advice from a qualified healthcare professional. If you have a health condition, are pregnant, take medicines, or have persistent symptoms, consult a qualified healthcare professional before changing your diet, exercise or lifestyle routine.",
-  priorityHigh: "High priority",
-  priorityModerate: "Moderate priority",
   categoryPoor: "POOR",
   categoryAverage: "AVERAGE",
   categoryGood: "GOOD",
@@ -101,22 +90,16 @@ const HI: ReportLabels = {
   improvementAreasCount: "सुधार की ज़रूरत वाले क्षेत्र",
   summaryHeading: "स्वास्थ्य मूल्यांकन सारांश",
   statusLabel: "स्वास्थ्य स्थिति",
-  focusAreasLabel: "ध्यान देने वाले क्षेत्र",
-  recommendationsHeading: "व्यक्तिगत सिफारिशें",
-  recommendationsEmpty:
-    "सुधार के लिए कोई क्षेत्र नहीं पाया गया। वर्तमान में सभी आकलित आदतें स्वस्थ हैं।",
-  actionsLabel: "करने योग्य कदम",
+  adviceHeading: "बुनियादी स्वास्थ्य सलाह",
+  adviceEmpty: "आप अच्छा कर रहे हैं। कोई अस्वस्थ आदत नहीं पाई गई।",
   positiveHeading: "सकारात्मक स्वास्थ्य आदतें",
   positiveEmpty: "इस मूल्यांकन में अभी कोई स्वस्थ आदत दर्ज नहीं हुई है।",
   nextStepsHeading: "आगे के कदम",
-  nextStepsFollowUp: "फ़ॉलो-अप सिफारिश",
   nextStepsAllHealthy:
-    "सभी आकलित आदतें स्वस्थ हैं। अपनी वर्तमान दिनचर्या जारी रखें और 30 दिन बाद मूल्यांकन दोहराएँ।",
+    "आप अच्छा कर रहे हैं। अपनी स्वस्थ दिनचर्या जारी रखें और 30 दिन बाद यह मूल्यांकन दोबारा करें।",
   disclaimerHeading: "महत्वपूर्ण सूचना और अस्वीकरण",
   disclaimer:
     "यह रिपोर्ट शिक्षा और आत्म-चिंतन के लिए तैयार किया गया जीवनशैली मूल्यांकन है। यह चिकित्सा निदान नहीं है और किसी योग्य स्वास्थ्य पेशेवर की सलाह का विकल्प नहीं है। यदि आपको कोई स्वास्थ्य समस्या है, आप गर्भवती हैं, दवाइयाँ लेते हैं या लगातार लक्षण हैं, तो अपने आहार, व्यायाम या जीवनशैली में बदलाव से पहले योग्य स्वास्थ्य पेशेवर से परामर्श करें।",
-  priorityHigh: "उच्च प्राथमिकता",
-  priorityModerate: "मध्यम प्राथमिकता",
   categoryPoor: "POOR",
   categoryAverage: "AVERAGE",
   categoryGood: "GOOD",

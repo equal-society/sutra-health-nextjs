@@ -171,7 +171,7 @@ const HI: Record<string, string> = {
   "Healthy habits followed": "अपनाई गई स्वस्थ आदतें",
   "Areas needing improvement": "सुधार की ज़रूरत वाले क्षेत्र",
   "Assessment ID": "मूल्यांकन आईडी",
-  "Your answers were saved securely. Your complete personalized report includes your health assessment summary, recommendations only for areas that need improvement, your positive habits and practical next steps.": "आपके उत्तर सुरक्षित रूप से सहेजे गए हैं। आपकी पूरी व्यक्तिगत रिपोर्ट में स्वास्थ्य मूल्यांकन सारांश, केवल उन क्षेत्रों के लिए सिफारिशें जिनमें सुधार की ज़रूरत है, आपकी सकारात्मक आदतें और आगे के व्यावहारिक कदम शामिल हैं।",
+  "Your answers were saved securely. Your complete personalized report includes your health assessment summary, basic advice for unhealthy habits and a 'You are doing good' note for healthy habits.": "आपके उत्तर सुरक्षित रूप से सहेजे गए हैं। आपकी पूरी व्यक्तिगत रिपोर्ट में स्वास्थ्य मूल्यांकन सारांश, अस्वस्थ आदतों के लिए बुनियादी सलाह और स्वस्थ आदतों के लिए 'आप अच्छा कर रहे हैं' संदेश शामिल है।",
   "Open the full report to review every section. Download PDF or print works for the entire report.": "हर अनुभाग देखने के लिए पूरी रिपोर्ट खोलें। PDF डाउनलोड या प्रिंट पूरी रिपोर्ट के लिए काम करता है।",
   "Plain text report": "सादा टेक्स्ट रिपोर्ट",
   "Your report is ready": "आपकी रिपोर्ट तैयार है",
@@ -691,7 +691,7 @@ export default function ScoreQuestionnaire() {
                       </p>
                       <h2 className="mt-2 font-[var(--font-serif)] text-3xl text-[var(--sutra-ink)] sm:text-4xl">{t("Your report is ready")}</h2>
                       <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--sutra-muted)]">
-                        {t("Your answers were saved securely. Your complete personalized report includes your health assessment summary, recommendations only for areas that need improvement, your positive habits and practical next steps.")}
+                        {t("Your answers were saved securely. Your complete personalized report includes your health assessment summary, basic advice for unhealthy habits and a 'You are doing good' note for healthy habits.")}
                       </p>
                     </div>
                     <div className="shrink-0 border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] px-4 py-3">

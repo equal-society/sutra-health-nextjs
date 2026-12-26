@@ -150,7 +150,7 @@ const COPY = {
     en: {
         section: "Lifestyle Assessment",
         overall: "Overall Score",
-        celebration: (count) => `You are already following ${count} healthy habits. Keep them going.`,
+        celebration: (count) => `You are doing good. You already follow ${count} healthy habits.`,
         focus: "Focus Areas",
         welcomeTitle: "Welcome to a healthier you!",
         welcome: "Small, steady steps make the biggest difference. We are glad you took this first step — keep going, and our team is here to support you whenever you are ready.",
@@ -158,7 +158,7 @@ const COPY = {
     hi: {
         section: "जीवनशैली मूल्यांकन",
         overall: "कुल स्कोर",
-        celebration: (count) => `आप पहले से ही ${count} स्वस्थ आदतें अपना रहे हैं। इसे जारी रखें।`,
+        celebration: (count) => `आप अच्छा कर रहे हैं। आप पहले से ही ${count} स्वस्थ आदतें अपना रहे हैं।`,
         focus: "ध्यान देने वाले क्षेत्र",
         welcomeTitle: "एक स्वस्थ आप की ओर स्वागत है!",
         welcome: "छोटे, निरंतर कदम सबसे बड़ा अंतर लाते हैं। हमें खुशी है कि आपने यह पहला कदम उठाया — आगे बढ़ते रहें, और जब भी आप तैयार हों हमारी टीम आपके साथ है।",

@@ -5,63 +5,33 @@ import {
   type YesNo,
   type ReportLabels,
 } from "./report-content";
-import type { RecommendationCategoryId } from "./recommendation-config";
 
 export type { ReportLanguage, YesNo, ReportLabels } from "./report-content";
-export type { RecommendationCategoryId } from "./recommendation-config";
 
 export type LifestyleCategory = "POOR" | "AVERAGE" | "GOOD";
 export type ScaleStatus = "green" | "yellow" | "red";
-export type PriorityLevel = "high" | "moderate";
 
 export type LifestyleQuestion = { en: string; hi: string };
 
 /**
- * A single triggered improvement recommendation. Only unhealthy answers create
- * these items; healthy answers never produce improvement advice. Deliberately
- * does not store the original question, Yes/No answer or response assessment.
+ * Basic advice for a single unhealthy answer. Healthy answers never create an
+ * advice item; they only get a short "You are doing good" acknowledgement.
+ * Deliberately stores no original question, Yes/No answer or long explanation.
  */
-export type ReportRecommendationItem = {
+export type ReportAdviceItem = {
   /** Zero-based assessment question index used internally for ordering. */
   index: number;
+  /** Short display title for the habit. */
   title: string;
-  impact: PriorityLevel;
-  priorityLabel: string;
+  /** Short, basic advice for this unhealthy habit. */
   advice: string;
-  actions: string[];
-};
-
-export type ReportRecommendationCategory = {
-  id: RecommendationCategoryId;
-  title: string;
-  items: ReportRecommendationItem[];
-};
-
-export type ReportPositiveHabit = {
-  index: number;
-  label: string;
-};
-
-export type ReportNextStep = {
-  categoryId: RecommendationCategoryId;
-  title: string;
-  detail: string;
 };
 
 export type ReportSummary = {
   /** Short description of the current wellness status (score band summary). */
   statusText: string;
-  /** Brief, dynamic summary of the improvement areas or healthy status. */
+  /** Brief, dynamic summary of the unhealthy habits or healthy status. */
   improvementSummary: string;
-  /** Titles of the categories that need improvement (empty when all healthy). */
-  focusAreas: string[];
-};
-
-export type ReportNextSteps = {
-  intro: string;
-  steps: ReportNextStep[];
-  allHealthyMessage: string;
-  followUp: string;
 };
 
 export type ReportPatient = {
@@ -95,11 +65,10 @@ export type LifestyleReport = {
   patient: ReportPatient;
   overall: ReportOverall;
   summary: ReportSummary;
-  recommendations: ReportRecommendationCategory[];
-  recommendationsIntro: string;
-  positiveHabits: ReportPositiveHabit[];
-  positiveHabitsIntro: string;
-  nextSteps: ReportNextSteps;
+  advice: ReportAdviceItem[];
+  adviceIntro: string;
+  positiveMessage: string;
+  nextStepsMessage: string;
   disclaimer: string;
 };
 
@@ -266,7 +235,7 @@ const COPY = {
   en: {
     section: "Lifestyle Assessment",
     overall: "Overall Score",
-    celebration: (count: number) => `You are already following ${count} healthy habits. Keep them going.`,
+    celebration: (count: number) => `You are doing good. You already follow ${count} healthy habits.`,
     focus: "Focus Areas",
     welcomeTitle: "Welcome to a healthier you!",
     welcome:
@@ -275,7 +244,7 @@ const COPY = {
   hi: {
     section: "जीवनशैली मूल्यांकन",
     overall: "कुल स्कोर",
-    celebration: (count: number) => `आप पहले से ही ${count} स्वस्थ आदतें अपना रहे हैं। इसे जारी रखें।`,
+    celebration: (count: number) => `आप अच्छा कर रहे हैं। आप पहले से ही ${count} स्वस्थ आदतें अपना रहे हैं।`,
     focus: "ध्यान देने वाले क्षेत्र",
     welcomeTitle: "एक स्वस्थ आप की ओर स्वागत है!",
     welcome:
