@@ -30,6 +30,55 @@ const TITLE_OVERRIDES = {
     6: { en: "Alcohol intake", hi: "शराब का सेवन" },
     16: { en: "Healthy weight for your height", hi: "लंबाई के अनुसार स्वस्थ वजन" },
 };
+/** Related habits whose advice is linked when both answers are unhealthy. */
+const RELATED_UNHEALTHY = {
+    0: [12],
+    12: [0],
+    2: [13],
+    13: [2],
+    6: [19],
+    19: [6],
+    14: [16],
+    16: [14],
+    18: [20],
+    20: [18],
+};
+function displayTitle(index, language) {
+    const guidance = QUESTION_GUIDANCE[index];
+    if (!guidance)
+        return "";
+    return loc(TITLE_OVERRIDES[index] ?? guidance.shortTitle, language).trim();
+}
+/** Dynamic lead-in based on the patient's overall score band. */
+function adviceLeadIn(category, language) {
+    if (language === "hi") {
+        if (category === "POOR")
+            return "इस छोटे कदम से शुरुआत करें: ";
+        if (category === "AVERAGE")
+            return "आज़माने योग्य बुनियादी कदम: ";
+        return "सुधार के लिए छोटा कदम: ";
+    }
+    if (category === "POOR")
+        return "Start with this small step: ";
+    if (category === "AVERAGE")
+        return "Basic step to try: ";
+    return "Small improvement to try: ";
+}
+/** Dynamic note when another related unhealthy habit is also present. */
+function relatedAdviceNote(index, unhealthySet, language) {
+    const related = (RELATED_UNHEALTHY[index] ?? []).filter((relatedIndex) => unhealthySet.has(relatedIndex));
+    if (related.length === 0)
+        return "";
+    const relatedTitles = related
+        .map((relatedIndex) => displayTitle(relatedIndex, language))
+        .filter(Boolean);
+    if (relatedTitles.length === 0)
+        return "";
+    if (language === "hi") {
+        return ` आपने ${relatedTitles.join(" और ")} की भी जानकारी दी है; इन्हें साथ सुधारने से मदद मिलेगी।`;
+    }
+    return ` You also reported ${relatedTitles.join(" and ")}; improving these together will help.`;
+}
 function buildOverall(score, healthyCount, improvementCount, language, labels) {
     const category = getLifestyleCategory(score);
     const percentage = getScorePercentage(score);
@@ -53,24 +102,38 @@ function buildOverall(score, healthyCount, improvementCount, language, labels) {
         improvementCount,
     };
 }
-/** Basic one-line advice for each unhealthy answer. Healthy answers are skipped. */
-function buildAdvice(answers, language) {
+/**
+ * Builds short basic advice dynamically from the patient's full answer set:
+ * only unhealthy answers get advice, and each advice line adapts to the score
+ * band plus any related unhealthy habits found elsewhere in the assessment.
+ */
+function buildAdvice(answers, language, category) {
     const items = [];
     const seenAdvice = new Set();
+    const unhealthySet = new Set();
     for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
         const answer = answers[index];
         if (answer === null || answer === undefined)
             continue;
-        // Only unhealthy answers produce basic advice.
-        if (isHealthyAnswer(index, answer))
+        if (!isHealthyAnswer(index, answer))
+            unhealthySet.add(index);
+    }
+    for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
+        if (!unhealthySet.has(index))
             continue;
         const guidance = QUESTION_GUIDANCE[index];
         if (!guidance)
             continue;
-        const title = loc(TITLE_OVERRIDES[index] ?? guidance.shortTitle, language).trim();
-        const advice = loc(guidance.improve.quickAction, language).trim();
-        if (!title || !advice)
+        const title = displayTitle(index, language);
+        const baseAction = loc(guidance.improve.quickAction, language).trim();
+        if (!title || !baseAction)
             continue;
+        const advice = [
+            `${adviceLeadIn(category, language)}${baseAction}`,
+            relatedAdviceNote(index, unhealthySet, language).trim(),
+        ]
+            .filter(Boolean)
+            .join(" ");
         const adviceKey = normalizeKey(advice);
         if (seenAdvice.has(adviceKey))
             continue;
@@ -96,7 +159,7 @@ export function buildLifestyleReport(input) {
     }
     const score = calculateLifestyleScore(normalized);
     const overall = buildOverall(score, healthyCount, improvementCount, language, labels);
-    const advice = buildAdvice(normalized, language);
+    const advice = buildAdvice(normalized, language, overall.category);
     const improvementSummary = improvementCount === 0
         ? tr(language, "You are doing good — all assessed habits are healthy.", "आप अच्छा कर रहे हैं — सभी आकलित आदतें स्वस्थ हैं।")
         : language === "hi"
@@ -107,7 +170,9 @@ export function buildLifestyleReport(input) {
         improvementSummary,
     };
     const adviceIntro = advice.length > 0
-        ? tr(language, "Basic advice for the unhealthy habits found in this assessment:", "इस मूल्यांकन में पाई गई अस्वस्थ आदतों के लिए बुनियादी सलाह:")
+        ? language === "hi"
+            ? `${patient.name}, इस मूल्यांकन में पाई गई ${improvementCount} अस्वस्थ ${improvementCount === 1 ? "आदत के" : "आदतों के"} लिए बुनियादी सलाह यह है।${improvementCount > 2 ? " एक बार में एक-दो कदमों से शुरुआत करें।" : ""}`
+            : `${patient.name}, here is basic advice for the ${improvementCount} unhealthy ${improvementCount === 1 ? "habit" : "habits"} found in this assessment.${improvementCount > 2 ? " Start with one or two steps at a time." : ""}`
         : labels.adviceEmpty;
     const positiveMessage = healthyCount > 0
         ? language === "hi"

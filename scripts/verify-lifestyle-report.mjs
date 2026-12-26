@@ -109,6 +109,11 @@ for (const profile of profiles) {
   assert.ok(report.summary.statusText.length > 0);
   assert.ok(report.summary.improvementSummary.length > 0);
   assert.ok(report.adviceIntro.length > 0);
+  assert.ok(report.adviceIntro.includes(patient.name), `${profile.name}: intro is personalised`);
+  assert.ok(
+    report.adviceIntro.includes(String(profile.unhealthyIndices.length)),
+    `${profile.name}: intro includes unhealthy count`,
+  );
   assert.ok(report.nextStepsMessage.length > 0);
 
   // Basic advice exists only for unhealthy answers, in assessment order.
@@ -121,17 +126,15 @@ for (const profile of profiles) {
     const guidance = QUESTION_GUIDANCE[item.index];
     assert.ok(unhealthySet.has(item.index), `${profile.name}: healthy answer must not get advice`);
     assert.ok(item.title.trim().length > 0);
-    assert.equal(
-      item.advice,
-      guidance.improve.quickAction.en,
-      `${profile.name}: item ${item.index} must use short basic advice`,
+    assert.ok(
+      item.advice.includes(guidance.improve.quickAction.en),
+      `${profile.name}: item ${item.index} must include the basic action`,
     );
-    assert.notEqual(
-      item.advice,
-      guidance.improve.advice.en,
+    assert.ok(
+      !item.advice.includes(guidance.improve.advice.en),
       `${profile.name}: item ${item.index} must not use long detailed advice`,
     );
-    assert.ok(item.advice.length <= 220, `${profile.name}: basic advice should stay short`);
+    assert.ok(item.advice.length <= 400, `${profile.name}: basic advice should stay short`);
   }
   const allAdvice = report.advice.map((item) => normalizeKey(item.advice));
   assert.equal(new Set(allAdvice).size, allAdvice.length, `${profile.name}: no duplicate advice`);
@@ -242,7 +245,28 @@ const adviceSignatures = [...builtReports.values()].map((entry) =>
   entry.report.advice.map((item) => `${item.index}:${item.advice}`).join("|"),
 );
 assert.equal(new Set(adviceSignatures).size, 3, "basic advice must differ across profiles");
-console.log("✓ reports and basic advice differ across all three profiles");
+
+// The same unhealthy habit must receive different, answer-aware advice based
+// on the patient's overall profile and related unhealthy habits.
+{
+  const reports = [...builtReports.values()].map((entry) => entry.report);
+  const q0Advice = reports.map((report) => report.advice.find((item) => item.index === 0)?.advice);
+  assert.ok(q0Advice.every(Boolean));
+  assert.equal(new Set(q0Advice).size, 3, "Q0 advice must differ across the three profiles");
+  assert.ok(q0Advice[0].startsWith("Small improvement to try:"));
+  assert.ok(q0Advice[1].startsWith("Basic step to try:"));
+  assert.ok(q0Advice[2].startsWith("Start with this small step:"));
+  const mostlyHealthy = builtReports.get("mostly healthy").report;
+  const mixed = builtReports.get("mixed").report;
+  const mostlyUnhealthy = builtReports.get("mostly unhealthy").report;
+  assert.ok(!mostlyHealthy.advice.find((item) => item.index === 0).advice.includes("Oils & fats"));
+  assert.ok(!mixed.advice.find((item) => item.index === 0).advice.includes("Oils & fats"));
+  assert.ok(
+    mostlyUnhealthy.advice.find((item) => item.index === 0).advice.includes("Oils & fats"),
+    "related unhealthy habits must be linked dynamically",
+  );
+}
+console.log("✓ reports and basic advice differ across all three profiles with answer-aware wording");
 
 // All-healthy profile: no advice, only "You are doing good".
 {
@@ -305,7 +329,7 @@ console.log("✓ reports and basic advice differ across all three profiles");
   assert.ok(text.includes("रोगी की जानकारी"));
   assert.equal(report.advice.length, 3);
   for (const item of report.advice) {
-    assert.equal(item.advice, QUESTION_GUIDANCE[item.index].improve.quickAction.hi);
+    assert.ok(item.advice.includes(QUESTION_GUIDANCE[item.index].improve.quickAction.hi));
     assert.ok(text.includes(item.advice));
     assert.ok(text.includes(item.title));
   }
