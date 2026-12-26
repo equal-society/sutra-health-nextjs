@@ -512,7 +512,7 @@ export default function AdminHealthScreeningsPage() {
             <div className="mt-8 border-t border-[#E5E8E1] pt-6">
               <div className="mb-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D]">Personalized health assessment report</p>
-                <h3 className="mt-1 text-xl font-semibold text-[#173F35]">Complete report (sections A–F)</h3>
+                <h3 className="mt-1 text-xl font-semibold text-[#173F35]">Complete report (sections A–G)</h3>
               </div>
               {selectedReport ? (
                 <LifestyleReportView report={selectedReport} />

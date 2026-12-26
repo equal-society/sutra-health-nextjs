@@ -37,7 +37,10 @@ for (const row of rows) {
   const hasHealthSection =
     existing.includes("*B. Health Assessment*") ||
     existing.includes("*B. स्वास्थ्य मूल्यांकन*");
-  if (alreadyDynamic && hasHealthSection) continue;
+  const hasResourcesSection =
+    existing.includes("*G. Useful Links & Contact*") ||
+    existing.includes("*G. उपयोगी लिंक और संपर्क*");
+  if (alreadyDynamic && hasHealthSection && hasResourcesSection) continue;
 
   const answers = storedPointsToAnswers(
     Array.isArray(row.lifestyle_answers)

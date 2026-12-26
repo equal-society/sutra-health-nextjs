@@ -61,6 +61,18 @@ export type ReportHealth = {
   items: ReportHealthItem[];
 };
 
+export type ReportResource = {
+  key: string;
+  label: string;
+  value: string;
+  href: string | null;
+};
+
+export type ReportResources = {
+  heading: string;
+  items: ReportResource[];
+};
+
 export type ReportPatient = {
   name: string;
   age: number | null;
@@ -98,6 +110,7 @@ export type LifestyleReport = {
   positiveMessage: string;
   nextStepsMessage: string;
   disclaimer: string;
+  resources: ReportResources;
 };
 
 export type BuildLifestyleReportInput = {

@@ -46,7 +46,7 @@ function AdviceCard({ item }: { item: ReportAdviceItem }) {
 }
 
 export default function LifestyleReportView({ report }: { report: LifestyleReport }) {
-  const { labels, overall, patient, health, summary, advice, language } = report;
+  const { labels, overall, patient, health, summary, advice, resources, language } = report;
   const statusClasses =
     overall.status === "green"
       ? {
@@ -250,6 +250,37 @@ export default function LifestyleReportView({ report }: { report: LifestyleRepor
           <p className="rounded-xl border border-[#DDE3DC] bg-[#F7F9F7] p-4 text-sm leading-6 text-[#202522] sm:p-5">
             {report.nextStepsMessage}
           </p>
+        </section>
+
+        {/* G. Useful Links & Contact */}
+        <section>
+          <SectionHeading letter="G" title={labels.resourcesHeading} language={language} />
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {resources.items.map((item) => (
+              <li
+                key={item.key}
+                className="rounded-xl border border-[#E8ECE7] bg-[#FAFBF9] px-4 py-3"
+              >
+                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#65736D]">
+                  {item.label}
+                </p>
+                {item.href ? (
+                  <a
+                    href={item.href}
+                    target={item.href.startsWith("http") ? "_blank" : undefined}
+                    rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                    className="mt-1 inline-block break-all text-sm font-semibold text-[#17413D] underline underline-offset-2 hover:text-[#2F7A5E]"
+                  >
+                    {item.value}
+                  </a>
+                ) : (
+                  <p className="mt-1 break-words text-sm font-semibold text-[#202522]">
+                    {item.value}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* Disclaimer */}

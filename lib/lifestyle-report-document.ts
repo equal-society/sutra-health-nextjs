@@ -21,7 +21,7 @@ function renderAdviceItem(item: LifestyleReport["advice"][number]): string {
 
 /** HTML for the inner blocks of `.sr-doc`. Each top-level block is PDF-capturable. */
 export function buildReportBodyHtml(report: LifestyleReport): string {
-  const { labels, overall, patient, health, summary, advice } = report;
+  const { labels, overall, patient, health, summary, advice, resources } = report;
   const statusClass =
     overall.status === "green"
       ? "sr-cat-green"
@@ -76,6 +76,24 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
     health.items.length === 0
       ? `<div class="sr-empty">${escapeHtml(labels.healthEmpty)}</div>`
       : `<table class="sr-table">${healthRows}</table>`;
+
+  const resourceRows = resources.items
+    .map((item) => {
+      const valueHtml = item.href
+        ? `<a class="sr-resource-link" href="${escapeHtml(item.href)}"${
+            item.href.startsWith("http")
+              ? ` target="_blank" rel="noopener noreferrer"`
+              : ""
+          }>${escapeHtml(item.value)}</a>`
+        : `<span class="sr-value">${escapeHtml(item.value)}</span>`;
+      return `<tr>
+        <td style="width:34%;"><div class="sr-label">${escapeHtml(item.label)}</div></td>
+        <td>${valueHtml}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const resourcesHtml = `<table class="sr-table sr-resources">${resourceRows}</table>`;
 
   const adviceHtml =
     advice.length === 0
@@ -143,6 +161,12 @@ ${adviceHtml}
   <div class="sr-kicker">F</div>
   <h2>${escapeHtml(labels.nextStepsHeading)}</h2>
   <p>${escapeHtml(report.nextStepsMessage)}</p>
+</div>
+
+<div class="sr-block sr-section" data-pdf-block="true">
+  <div class="sr-kicker">G</div>
+  <h2>${escapeHtml(labels.resourcesHeading)}</h2>
+  ${resourcesHtml}
 </div>
 
 <div class="sr-block sr-disclaimer" data-pdf-block="true">

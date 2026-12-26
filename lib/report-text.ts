@@ -67,6 +67,12 @@ export function buildLifestyleReportText(report: LifestyleReport): string {
   lines.push(report.nextStepsMessage);
   lines.push("");
 
+  lines.push(`*G. ${labels.resourcesHeading}*`);
+  for (const item of report.resources.items) {
+    lines.push(`${item.label}: ${item.value}`);
+  }
+  lines.push("");
+
   lines.push(`${labels.disclaimerHeading}: ${report.disclaimer}`);
   lines.push("");
   lines.push(

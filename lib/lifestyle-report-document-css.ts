@@ -133,6 +133,8 @@ export const REPORT_DOCUMENT_CSS = `
 .sr-week-focus { font-size: 12px; color: #65736D; font-style: italic; margin-bottom: 6px; }
 .sr-summary-table td { padding: 8px 10px; border: 1px solid #E8ECE7; }
 .sr-summary-table td:first-child { width: 175px; background: #F7F9F7; font-weight: 700; color: #17413D; }
+.sr-resources { margin-top: 2px; }
+.sr-resource-link { color: #17413D; font-weight: 600; text-decoration: underline; word-break: break-word; }
 .sr-disclaimer { background: #FDF8EC; border: 1px solid #EEDDB8; border-radius: 9px; padding: 13px 16px; font-size: 11.5px; color: #5D4A23; }
 .sr-disclaimer h3 { font-size: 15px; color: #6B501E; margin-bottom: 4px; }
 .sr-footer { text-align: center; font-size: 10.5px; color: #65736D; padding-top: 4px; }

@@ -22,6 +22,8 @@ import {
   type ReportHealthItem,
   type ReportLanguage,
   type ReportOverall,
+  type ReportResource,
+  type ReportResources,
   type ReportSummary,
   type ScaleStatus,
 } from "./lifestyle-report";
@@ -154,6 +156,87 @@ const HEALTH_TEXT = {
     obesity: "मोटापा",
   },
 } as const;
+
+const RESOURCE_URLS = {
+  yogaSequence:
+    "https://www.lifequality.org.in/services/therapeutic-yoga/yoga-asana-protocol",
+  youtube: "https://www.youtube.com/@sutra-health",
+  instagram: "https://www.instagram.com/sutrahealth/",
+  appointments: "https://appointment-app-taupe-six.vercel.app/",
+  website: "https://www.lifequality.org.in",
+  consent: "https://forms.gle/kGXPdY6MzAgx367d9",
+} as const;
+
+const RESOURCE_TEXT = {
+  en: {
+    yogaSequence: "Yoga Sequence",
+    youtube: "YouTube Channel",
+    instagram: "Instagram",
+    appointments: "Appointments",
+    contact: "Contact",
+    website: "Website",
+    consent: "Consent for Publication",
+  },
+  hi: {
+    yogaSequence: "योग अनुक्रम",
+    youtube: "यूट्यूब चैनल",
+    instagram: "इंस्टाग्राम",
+    appointments: "अपॉइंटमेंट",
+    contact: "संपर्क",
+    website: "वेबसाइट",
+    consent: "प्रकाशन हेतु सहमति",
+  },
+} as const;
+
+/** Bottom-of-report links and contact details, localized for the report language. */
+function buildResources(language: ReportLanguage): ReportResources {
+  const copy = RESOURCE_TEXT[language];
+  const items: ReportResource[] = [
+    {
+      key: "yogaSequence",
+      label: copy.yogaSequence,
+      value: RESOURCE_URLS.yogaSequence,
+      href: RESOURCE_URLS.yogaSequence,
+    },
+    {
+      key: "youtube",
+      label: copy.youtube,
+      value: RESOURCE_URLS.youtube,
+      href: RESOURCE_URLS.youtube,
+    },
+    {
+      key: "instagram",
+      label: copy.instagram,
+      value: RESOURCE_URLS.instagram,
+      href: RESOURCE_URLS.instagram,
+    },
+    {
+      key: "appointments",
+      label: copy.appointments,
+      value: RESOURCE_URLS.appointments,
+      href: RESOURCE_URLS.appointments,
+    },
+    {
+      key: "contact",
+      label: copy.contact,
+      value: "9013103676",
+      href: "tel:+919013103676",
+    },
+    {
+      key: "website",
+      label: copy.website,
+      value: RESOURCE_URLS.website,
+      href: RESOURCE_URLS.website,
+    },
+    {
+      key: "consent",
+      label: copy.consent,
+      value: RESOURCE_URLS.consent,
+      href: RESOURCE_URLS.consent,
+    },
+  ];
+  return { heading: REPORT_LABELS[language].resourcesHeading, items };
+}
 
 function finiteNumber(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -485,5 +568,6 @@ export function buildLifestyleReport(input: BuildLifestyleReportInput): Lifestyl
     positiveMessage,
     nextStepsMessage,
     disclaimer: labels.disclaimer,
+    resources: buildResources(language),
   };
 }

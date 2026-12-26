@@ -150,6 +150,31 @@ for (const profile of profiles) {
     }
   }
 
+  // Bottom-of-report links and contact details are present in website and text.
+  assert.ok(reportText.includes(`*G. ${report.labels.resourcesHeading}*`));
+  const resourceUrls = [
+    "https://www.lifequality.org.in/services/therapeutic-yoga/yoga-asana-protocol",
+    "https://www.youtube.com/@sutra-health",
+    "https://www.instagram.com/sutrahealth/",
+    "https://appointment-app-taupe-six.vercel.app/",
+    "https://www.lifequality.org.in",
+    "https://forms.gle/kGXPdY6MzAgx367d9",
+  ];
+  for (const url of resourceUrls) {
+    const item = report.resources.items.find((resource) => resource.value === url);
+    assert.ok(item, `${profile.name}: resource link missing ${url}`);
+    assert.equal(item.href, url, `${profile.name}: resource href ${url}`);
+  }
+  const contact = report.resources.items.find((item) => item.key === "contact");
+  assert.equal(contact?.value, "9013103676");
+  assert.equal(contact?.href, "tel:+919013103676");
+  for (const item of report.resources.items) {
+    assert.ok(
+      reportText.includes(`${item.label}: ${item.value}`),
+      `${profile.name}: resource in text (${item.key})`,
+    );
+  }
+
   // Basic advice exists only for unhealthy answers, in assessment order.
   assert.deepEqual(
     report.advice.map((item) => item.index),
@@ -401,6 +426,9 @@ console.log("✓ reports and basic advice differ across all three profiles with 
   assert.ok(text.includes("चरण 2 उच्च रक्तचाप"));
   assert.ok(text.includes("अधिक नाड़ी गति"));
   assert.ok(report.health.items.some((item) => item.category === "चरण 2 उच्च रक्तचाप"));
+  assert.ok(text.includes("*G. उपयोगी लिंक और संपर्क*"));
+  assert.ok(text.includes("संपर्क: 9013103676"));
+  assert.ok(text.includes("प्रकाशन हेतु सहमति: https://forms.gle/kGXPdY6MzAgx367d9"));
   assert.equal(report.advice.length, 3);
   for (const item of report.advice) {
     assert.ok(item.advice.includes(QUESTION_GUIDANCE[item.index].improve.quickAction.hi));
