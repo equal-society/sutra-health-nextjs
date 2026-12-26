@@ -172,6 +172,18 @@ export default function AdminHealthScreeningsPage() {
         assessmentId: selected.id,
         assessmentDate: selected.created_at,
       },
+      health: {
+        systolicBp: selected.systolic_bp,
+        diastolicBp: selected.diastolic_bp,
+        heartRate: selected.heart_rate,
+        weightKg: selected.weight_kg,
+        heightCm: selected.height_cm,
+        bmi: selected.bmi,
+        bloodSugar: selected.blood_sugar,
+        existingHealthConditions: selected.existing_health_conditions,
+        currentSymptoms: selected.current_symptoms,
+        additionalNotes: selected.additional_notes,
+      },
     });
   }, [selected]);
 
@@ -500,7 +512,7 @@ export default function AdminHealthScreeningsPage() {
             <div className="mt-8 border-t border-[#E5E8E1] pt-6">
               <div className="mb-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D]">Personalized health assessment report</p>
-                <h3 className="mt-1 text-xl font-semibold text-[#173F35]">Complete report (sections A–E)</h3>
+                <h3 className="mt-1 text-xl font-semibold text-[#173F35]">Complete report (sections A–F)</h3>
               </div>
               {selectedReport ? (
                 <LifestyleReportView report={selectedReport} />

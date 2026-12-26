@@ -26,6 +26,12 @@ function SectionHeading({
   );
 }
 
+const TONE_BADGE: Record<"green" | "yellow" | "red", string> = {
+  green: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  yellow: "border-amber-200 bg-amber-50 text-amber-800",
+  red: "border-red-200 bg-red-50 text-red-800",
+};
+
 function AdviceCard({ item }: { item: ReportAdviceItem }) {
   return (
     <article className="rounded-r-xl border border-l-4 border-[#DDE3DC] border-l-amber-500 bg-white p-4 shadow-[0_1px_2px_rgba(32,37,34,0.04)] sm:p-5">
@@ -40,7 +46,7 @@ function AdviceCard({ item }: { item: ReportAdviceItem }) {
 }
 
 export default function LifestyleReportView({ report }: { report: LifestyleReport }) {
-  const { labels, overall, patient, summary, advice, language } = report;
+  const { labels, overall, patient, health, summary, advice, language } = report;
   const statusClasses =
     overall.status === "green"
       ? {
@@ -131,9 +137,46 @@ export default function LifestyleReportView({ report }: { report: LifestyleRepor
           </div>
         </section>
 
-        {/* B. Health Assessment Summary */}
+        {/* B. Health Assessment */}
         <section>
-          <SectionHeading letter="B" title={labels.summaryHeading} language={language} />
+          <SectionHeading letter="B" title={labels.healthHeading} language={language} />
+          {health.items.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[#C8D0C8] bg-[#FAFBF9] p-5 text-sm leading-6 text-[#65736D]">
+              {labels.healthEmpty}
+            </p>
+          ) : (
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {health.items.map((item) => (
+                <div
+                  key={item.key}
+                  className={`rounded-xl border border-[#E8ECE7] bg-[#FAFBF9] px-4 py-3 ${
+                    item.wide ? "sm:col-span-2 lg:col-span-3" : ""
+                  }`}
+                >
+                  <dt className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#65736D]">
+                    {item.label}
+                  </dt>
+                  <dd className="mt-1 flex flex-wrap items-center gap-2 break-words text-sm font-semibold text-[#202522]">
+                    <span>{item.value}</span>
+                    {item.category && (
+                      <span
+                        className={`inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                          TONE_BADGE[item.tone ?? "green"]
+                        }`}
+                      >
+                        {item.category}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+
+        {/* C. Lifestyle Assessment Summary */}
+        <section>
+          <SectionHeading letter="C" title={labels.summaryHeading} language={language} />
           <div className="rounded-xl border border-[#DDE3DC] bg-white p-4 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm font-semibold text-[#17413D]">{overall.title}</p>
@@ -172,10 +215,10 @@ export default function LifestyleReportView({ report }: { report: LifestyleRepor
           </div>
         </section>
 
-        {/* C. Basic Health Advice */}
+        {/* D. Basic Health Advice */}
         <section>
           <SectionHeading
-            letter="C"
+            letter="D"
             title={labels.adviceHeading}
             intro={advice.length > 0 ? report.adviceIntro : undefined}
             language={language}
@@ -193,17 +236,17 @@ export default function LifestyleReportView({ report }: { report: LifestyleRepor
           )}
         </section>
 
-        {/* D. Positive Health Habits */}
+        {/* E. Positive Health Habits */}
         <section>
-          <SectionHeading letter="D" title={labels.positiveHeading} language={language} />
+          <SectionHeading letter="E" title={labels.positiveHeading} language={language} />
           <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-medium leading-6 text-emerald-800">
             {report.positiveMessage}
           </p>
         </section>
 
-        {/* E. Next Steps */}
+        {/* F. Next Steps */}
         <section>
-          <SectionHeading letter="E" title={labels.nextStepsHeading} language={language} />
+          <SectionHeading letter="F" title={labels.nextStepsHeading} language={language} />
           <p className="rounded-xl border border-[#DDE3DC] bg-[#F7F9F7] p-4 text-sm leading-6 text-[#202522] sm:p-5">
             {report.nextStepsMessage}
           </p>

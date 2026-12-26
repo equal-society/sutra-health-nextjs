@@ -34,6 +34,33 @@ export type ReportSummary = {
   improvementSummary: string;
 };
 
+export type HealthMeasurementsInput = {
+  systolicBp?: number | null;
+  diastolicBp?: number | null;
+  heartRate?: number | null;
+  weightKg?: number | null;
+  heightCm?: number | null;
+  bmi?: number | null;
+  bloodSugar?: string | null;
+  existingHealthConditions?: string | null;
+  currentSymptoms?: string | null;
+  additionalNotes?: string | null;
+};
+
+/** Display-ready health assessment row (vitals, BMI or recorded history). */
+export type ReportHealthItem = {
+  key: string;
+  label: string;
+  value: string;
+  category?: string | null;
+  tone?: ScaleStatus | null;
+  wide?: boolean;
+};
+
+export type ReportHealth = {
+  items: ReportHealthItem[];
+};
+
 export type ReportPatient = {
   name: string;
   age: number | null;
@@ -63,6 +90,7 @@ export type LifestyleReport = {
   subtitle: string;
   labels: ReportLabels;
   patient: ReportPatient;
+  health: ReportHealth;
   overall: ReportOverall;
   summary: ReportSummary;
   advice: ReportAdviceItem[];
@@ -83,6 +111,8 @@ export type BuildLifestyleReportInput = {
     assessmentId: string;
     assessmentDate: string;
   };
+  /** Optional recorded measurements and health history from the screening. */
+  health?: HealthMeasurementsInput | null;
 };
 
 export const MAX_LIFESTYLE_SCORE = 21;

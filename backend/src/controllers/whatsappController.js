@@ -81,7 +81,7 @@ export async function sendHealthReportWhatsApp(req, res, next) {
     let query = supabase
       .from("health_records")
       .select(
-        "id, created_at, lifestyle_answers, report_text, patients!inner(id, patient_code, full_name, mobile_number, age, gender)"
+        "id, created_at, systolic_bp, diastolic_bp, heart_rate, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_answers, report_text, patients!inner(id, patient_code, full_name, mobile_number, age, gender)"
       );
 
     if (assessmentId) {
@@ -125,6 +125,18 @@ export async function sendHealthReportWhatsApp(req, res, next) {
         patientCode: patient.patient_code,
         assessmentId: row.id,
         assessmentDate: row.created_at,
+      },
+      health: {
+        systolicBp: row.systolic_bp,
+        diastolicBp: row.diastolic_bp,
+        heartRate: row.heart_rate,
+        weightKg: row.weight_kg,
+        heightCm: row.height_cm,
+        bmi: row.bmi,
+        bloodSugar: row.blood_sugar,
+        existingHealthConditions: row.existing_health_conditions,
+        currentSymptoms: row.current_symptoms,
+        additionalNotes: row.additional_notes,
       },
     });
     const reportText = buildLifestyleReportText(report);

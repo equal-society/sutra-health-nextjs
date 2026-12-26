@@ -38,6 +38,18 @@ const patient = {
   assessmentDate: "2026-12-26T10:00:00.000Z",
 };
 
+const health = {
+  systolicBp: 118,
+  diastolicBp: 76,
+  heartRate: 72,
+  weightKg: 65,
+  heightCm: 165,
+  bloodSugar: "Fasting 96 mg/dL",
+  existingHealthConditions: "None",
+  currentSymptoms: "Mild fatigue",
+  additionalNotes: "Annual screening",
+};
+
 /** All 21 healthy answers: 0 (No) for habits to avoid, 1 (Yes) for habits to adopt. */
 function healthyAnswers() {
   return Array.from({ length: 21 }, (_, index) => (index < 7 ? 0 : 1));
@@ -89,7 +101,7 @@ for (const profile of profiles) {
   assert.equal(calculateLifestyleScore(answers), profile.expectedScore);
   assert.equal(getLifestyleCategory(profile.expectedScore), profile.expectedCategory);
 
-  const report = buildLifestyleReport({ answers, language: "en", patient });
+  const report = buildLifestyleReport({ answers, language: "en", patient, health });
   const reportText = buildLifestyleReportText(report);
   const unhealthySet = new Set(profile.unhealthyIndices);
   const healthyIndices = answers
@@ -115,6 +127,28 @@ for (const profile of profiles) {
     `${profile.name}: intro includes unhealthy count`,
   );
   assert.ok(report.nextStepsMessage.length > 0);
+
+  // Recorded health assessment (vitals, BMI and medical history) is included.
+  assert.ok(reportText.includes(`*B. ${report.labels.healthHeading}*`));
+  const healthByKey = new Map(report.health.items.map((item) => [item.key, item]));
+  assert.equal(healthByKey.get("bloodPressure")?.value, "118/76 mmHg");
+  assert.equal(healthByKey.get("bloodPressure")?.category, "Normal");
+  assert.equal(healthByKey.get("heartRate")?.value, "72 BPM");
+  assert.equal(healthByKey.get("heartRate")?.category, "Normal");
+  assert.equal(healthByKey.get("weight")?.value, "65 kg");
+  assert.equal(healthByKey.get("height")?.value, "165 cm");
+  assert.equal(healthByKey.get("bmi")?.value, "23.88");
+  assert.equal(healthByKey.get("bmi")?.category, "Healthy Weight");
+  assert.equal(healthByKey.get("bloodSugar")?.value, "Fasting 96 mg/dL");
+  assert.equal(healthByKey.get("existingConditions")?.value, "None");
+  assert.equal(healthByKey.get("currentSymptoms")?.value, "Mild fatigue");
+  assert.equal(healthByKey.get("additionalNotes")?.value, "Annual screening");
+  for (const item of report.health.items) {
+    assert.ok(reportText.includes(item.value), `${profile.name}: health value in text`);
+    if (item.category) {
+      assert.ok(reportText.includes(item.category), `${profile.name}: health category in text`);
+    }
+  }
 
   // Basic advice exists only for unhealthy answers, in assessment order.
   assert.deepEqual(
@@ -210,7 +244,12 @@ for (const profile of profiles) {
   assert.equal(storedPoints.length, 21);
   const restoredAnswers = storedPointsToAnswers(storedPoints);
   assert.deepEqual(restoredAnswers, answers, `${profile.name}: stored answers round-trip`);
-  const rebuiltReport = buildLifestyleReport({ answers: restoredAnswers, language: "en", patient });
+  const rebuiltReport = buildLifestyleReport({
+    answers: restoredAnswers,
+    language: "en",
+    patient,
+    health,
+  });
   assert.deepEqual(rebuiltReport, report, `${profile.name}: rebuilt website report matches`);
   assert.equal(
     buildLifestyleReportText(rebuiltReport),
@@ -318,15 +357,50 @@ console.log("✓ reports and basic advice differ across all three profiles with 
   );
   assert.equal(storedPointsToAnswers([1, 0, 1]), null);
   assert.equal(storedPointsToAnswers("not-json"), null);
-  console.log("✓ missing/incomplete responses handled safely");
+
+  // Missing health data is safe and shows a clear empty state.
+  const noHealth = buildLifestyleReport({ answers: partial, language: "en", patient });
+  assert.equal(noHealth.health.items.length, 0);
+  assert.ok(buildLifestyleReportText(noHealth).includes(noHealth.labels.healthEmpty));
+
+  // Partial health data calculates BMI automatically and flags high BP.
+  const partialHealth = buildLifestyleReport({
+    answers: healthyAnswers(),
+    language: "en",
+    patient,
+    health: { systolicBp: 145, diastolicBp: 92, weightKg: 80, heightCm: 170 },
+  });
+  const partialItems = new Map(partialHealth.health.items.map((item) => [item.key, item]));
+  assert.equal(partialItems.get("bloodPressure")?.category, "Stage 2 Hypertension");
+  assert.equal(partialItems.get("bloodPressure")?.tone, "red");
+  assert.equal(partialItems.get("bmi")?.value, "27.68");
+  assert.equal(partialItems.get("bmi")?.category, "Overweight");
+  assert.equal(partialItems.get("heartRate"), undefined);
+  console.log("✓ missing/incomplete responses and health data handled safely");
 }
 
 // Hindi output uses localized basic advice and the Hindi "doing good" message.
 {
   const answers = answersWithUnhealthy([0, 8, 17]);
-  const report = buildLifestyleReport({ answers, language: "hi", patient });
+  const report = buildLifestyleReport({
+    answers,
+    language: "hi",
+    patient,
+    health: {
+      systolicBp: 150,
+      diastolicBp: 95,
+      heartRate: 112,
+      weightKg: 60,
+      heightCm: 160,
+    },
+  });
   const text = buildLifestyleReportText(report);
   assert.ok(text.includes("रोगी की जानकारी"));
+  assert.ok(text.includes("*B. स्वास्थ्य मूल्यांकन*"));
+  assert.ok(text.includes("रक्तचाप"));
+  assert.ok(text.includes("चरण 2 उच्च रक्तचाप"));
+  assert.ok(text.includes("अधिक नाड़ी गति"));
+  assert.ok(report.health.items.some((item) => item.category === "चरण 2 उच्च रक्तचाप"));
   assert.equal(report.advice.length, 3);
   for (const item of report.advice) {
     assert.ok(item.advice.includes(QUESTION_GUIDANCE[item.index].improve.quickAction.hi));

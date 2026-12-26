@@ -16,7 +16,7 @@ if (!supabase) {
 const { data, error } = await supabase
   .from("health_records")
   .select(
-    "id, created_at, lifestyle_answers, report_text, patients!inner(full_name, age, gender, patient_code)",
+    "id, created_at, systolic_bp, diastolic_bp, heart_rate, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_answers, report_text, patients!inner(full_name, age, gender, patient_code)",
   )
   .order("created_at", { ascending: true });
 
@@ -34,7 +34,10 @@ for (const row of rows) {
   const existing = row.report_text || "";
   const alreadyDynamic =
     existing.startsWith(DYNAMIC_TITLE_EN) || existing.startsWith(DYNAMIC_TITLE_HI);
-  if (alreadyDynamic) continue;
+  const hasHealthSection =
+    existing.includes("*B. Health Assessment*") ||
+    existing.includes("*B. स्वास्थ्य मूल्यांकन*");
+  if (alreadyDynamic && hasHealthSection) continue;
 
   const answers = storedPointsToAnswers(
     Array.isArray(row.lifestyle_answers)
@@ -65,6 +68,18 @@ for (const row of rows) {
       patientCode: patient.patient_code,
       assessmentId: row.id,
       assessmentDate: row.created_at,
+    },
+    health: {
+      systolicBp: row.systolic_bp,
+      diastolicBp: row.diastolic_bp,
+      heartRate: row.heart_rate,
+      weightKg: row.weight_kg,
+      heightCm: row.height_cm,
+      bmi: row.bmi,
+      bloodSugar: row.blood_sugar,
+      existingHealthConditions: row.existing_health_conditions,
+      currentSymptoms: row.current_symptoms,
+      additionalNotes: row.additional_notes,
     },
   });
   const reportText = buildLifestyleReportText(report);

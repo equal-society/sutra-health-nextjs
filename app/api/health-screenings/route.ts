@@ -302,6 +302,14 @@ export async function POST(request: NextRequest) {
     const scoredAnswers: YesNo[] = answers;
     const lifestyleScore = calculateLifestyleScore(scoredAnswers);
     const storedPoints = answersToStoredPoints(scoredAnswers);
+    const bmi = calcBmi(heightCm, weightKg);
+    const bloodSugar = optionalText(body.bloodSugar, 60);
+    const existingHealthConditions = optionalText(
+      body.existingHealthConditions,
+      1000,
+    );
+    const currentSymptoms = optionalText(body.currentSymptoms, 1000);
+    const additionalNotes = optionalText(body.additionalNotes, 1000);
     const report = buildLifestyleReport({
       answers: scoredAnswers,
       language,
@@ -313,6 +321,18 @@ export async function POST(request: NextRequest) {
         assessmentId,
         assessmentDate: createdAt,
       },
+      health: {
+        systolicBp,
+        diastolicBp,
+        heartRate,
+        weightKg,
+        heightCm,
+        bmi,
+        bloodSugar,
+        existingHealthConditions,
+        currentSymptoms,
+        additionalNotes,
+      },
     });
     const reportText = buildLifestyleReportText(report);
 
@@ -322,14 +342,11 @@ export async function POST(request: NextRequest) {
       heart_rate: heartRate,
       weight_kg: weightKg,
       height_cm: heightCm,
-      bmi: calcBmi(heightCm, weightKg),
-      blood_sugar: optionalText(body.bloodSugar, 60),
-      existing_health_conditions: optionalText(
-        body.existingHealthConditions,
-        1000,
-      ),
-      current_symptoms: optionalText(body.currentSymptoms, 1000),
-      additional_notes: optionalText(body.additionalNotes, 1000),
+      bmi,
+      blood_sugar: bloodSugar,
+      existing_health_conditions: existingHealthConditions,
+      current_symptoms: currentSymptoms,
+      additional_notes: additionalNotes,
       lifestyle_score: lifestyleScore,
       lifestyle_answers: storedPoints,
       report_text: reportText,

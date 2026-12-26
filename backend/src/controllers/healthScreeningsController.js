@@ -221,6 +221,18 @@ export async function createHealthScreening(req, res, next) {
         assessmentId,
         assessmentDate: createdAt,
       },
+      health: {
+        systolicBp: systolic,
+        diastolicBp: diastolic,
+        heartRate,
+        weightKg,
+        heightCm,
+        bmi,
+        bloodSugar,
+        existingHealthConditions,
+        currentSymptoms,
+        additionalNotes,
+      },
     });
     const reportText = buildLifestyleReportText(report);
     recordPayload.report_text = reportText;

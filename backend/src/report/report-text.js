@@ -5,7 +5,7 @@ function tr(language, en, hi) {
 }
 /** Complete, portable plain-text version of the structured lifestyle report. */
 export function buildLifestyleReportText(report) {
-    const { labels, language, patient, overall, summary, advice } = report;
+    const { labels, language, patient, health, overall, summary, advice } = report;
     const lines = [];
     lines.push(`*${report.title.toUpperCase()}*`);
     lines.push(report.subtitle);
@@ -21,7 +21,17 @@ export function buildLifestyleReportText(report) {
     lines.push(`${labels.patientId}: ${patient.patientCode}`);
     lines.push(`${labels.totalScore}: ${overall.score} ${labels.scoreOutOf} (${overall.percentage}%) — ${overall.categoryLabel}`);
     lines.push("");
-    lines.push(`*B. ${labels.summaryHeading}*`);
+    lines.push(`*B. ${labels.healthHeading}*`);
+    if (health.items.length === 0) {
+        lines.push(labels.healthEmpty);
+    }
+    else {
+        for (const item of health.items) {
+            lines.push(`${item.label}: ${item.value}${item.category ? ` (${item.category})` : ""}`);
+        }
+    }
+    lines.push("");
+    lines.push(`*C. ${labels.summaryHeading}*`);
     lines.push(`${labels.statusLabel}: ${overall.categoryLabel}`);
     lines.push(overall.title);
     lines.push(summary.statusText);
@@ -29,7 +39,7 @@ export function buildLifestyleReportText(report) {
     lines.push(`${labels.healthyHabitsCount}: ${overall.healthyCount} / ${overall.maxScore}`);
     lines.push(`${labels.improvementAreasCount}: ${overall.improvementCount} / ${overall.maxScore}`);
     lines.push("");
-    lines.push(`*C. ${labels.adviceHeading}*`);
+    lines.push(`*D. ${labels.adviceHeading}*`);
     if (advice.length === 0) {
         lines.push(labels.adviceEmpty);
     }
@@ -41,10 +51,10 @@ export function buildLifestyleReportText(report) {
         });
     }
     lines.push("");
-    lines.push(`*D. ${labels.positiveHeading}*`);
+    lines.push(`*E. ${labels.positiveHeading}*`);
     lines.push(report.positiveMessage);
     lines.push("");
-    lines.push(`*E. ${labels.nextStepsHeading}*`);
+    lines.push(`*F. ${labels.nextStepsHeading}*`);
     lines.push(report.nextStepsMessage);
     lines.push("");
     lines.push(`${labels.disclaimerHeading}: ${report.disclaimer}`);

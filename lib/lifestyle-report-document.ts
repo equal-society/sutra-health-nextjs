@@ -21,7 +21,7 @@ function renderAdviceItem(item: LifestyleReport["advice"][number]): string {
 
 /** HTML for the inner blocks of `.sr-doc`. Each top-level block is PDF-capturable. */
 export function buildReportBodyHtml(report: LifestyleReport): string {
-  const { labels, overall, patient, summary, advice } = report;
+  const { labels, overall, patient, health, summary, advice } = report;
   const statusClass =
     overall.status === "green"
       ? "sr-cat-green"
@@ -49,6 +49,33 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
         "</tr>",
     );
   }
+
+  const healthRows = health.items
+    .map((item) => {
+      const toneClass =
+        item.tone === "red"
+          ? "sr-badge-red"
+          : item.tone === "yellow"
+            ? "sr-badge-yellow"
+            : "sr-badge-green";
+      return `<tr>
+        <td style="width:34%;"><div class="sr-label">${escapeHtml(item.label)}</div></td>
+        <td>
+          <div class="sr-value">${escapeHtml(item.value)}</div>
+          ${
+            item.category
+              ? `<span class="sr-badge ${toneClass}">${escapeHtml(item.category)}</span>`
+              : ""
+          }
+        </td>
+      </tr>`;
+    })
+    .join("");
+
+  const healthHtml =
+    health.items.length === 0
+      ? `<div class="sr-empty">${escapeHtml(labels.healthEmpty)}</div>`
+      : `<table class="sr-table">${healthRows}</table>`;
 
   const adviceHtml =
     advice.length === 0
@@ -80,6 +107,12 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
 
 <div class="sr-block sr-section" data-pdf-block="true">
   <div class="sr-kicker">B</div>
+  <h2>${escapeHtml(labels.healthHeading)}</h2>
+  ${healthHtml}
+</div>
+
+<div class="sr-block sr-section" data-pdf-block="true">
+  <div class="sr-kicker">C</div>
   <h2>${escapeHtml(labels.summaryHeading)}</h2>
   <p class="sr-summary-status"><strong>${escapeHtml(labels.statusLabel)}:</strong> ${escapeHtml(overall.categoryLabel)}</p>
   <p class="sr-assessment">${escapeHtml(overall.title)}</p>
@@ -94,20 +127,20 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
 </div>
 
 <div class="sr-block sr-section-head" data-pdf-block="true">
-  <div class="sr-kicker">C</div>
+  <div class="sr-kicker">D</div>
   <h2>${escapeHtml(labels.adviceHeading)}</h2>
   ${advice.length > 0 ? `<p>${escapeHtml(report.adviceIntro)}</p>` : ""}
 </div>
 ${adviceHtml}
 
 <div class="sr-block sr-section-head" data-pdf-block="true">
-  <div class="sr-kicker">D</div>
+  <div class="sr-kicker">E</div>
   <h2>${escapeHtml(labels.positiveHeading)}</h2>
   <p>${escapeHtml(report.positiveMessage)}</p>
 </div>
 
 <div class="sr-block sr-section-head" data-pdf-block="true">
-  <div class="sr-kicker">E</div>
+  <div class="sr-kicker">F</div>
   <h2>${escapeHtml(labels.nextStepsHeading)}</h2>
   <p>${escapeHtml(report.nextStepsMessage)}</p>
 </div>

@@ -79,6 +79,191 @@ function relatedAdviceNote(index, unhealthySet, language) {
     }
     return ` You also reported ${relatedTitles.join(" and ")}; improving these together will help.`;
 }
+const HEALTH_TEXT = {
+    en: {
+        bloodPressure: "Blood pressure",
+        heartRate: "Heart rate",
+        weight: "Weight",
+        height: "Height",
+        bmi: "BMI",
+        bloodSugar: "Blood sugar",
+        existingConditions: "Existing health conditions",
+        currentSymptoms: "Current symptoms",
+        additionalNotes: "Additional notes",
+        normal: "Normal",
+        elevated: "Elevated",
+        stage1: "Stage 1 Hypertension",
+        stage2: "Stage 2 Hypertension",
+        emergency: "Hypertensive Emergency",
+        lowPulse: "Low pulse",
+        highPulse: "High pulse",
+        underweight: "Underweight",
+        healthyWeight: "Healthy Weight",
+        overweight: "Overweight",
+        obesity: "Obesity",
+    },
+    hi: {
+        bloodPressure: "रक्तचाप",
+        heartRate: "हृदय गति",
+        weight: "वज़न",
+        height: "ऊँचाई",
+        bmi: "BMI",
+        bloodSugar: "रक्त शर्करा",
+        existingConditions: "मौजूदा स्वास्थ्य समस्याएँ",
+        currentSymptoms: "वर्तमान लक्षण",
+        additionalNotes: "अतिरिक्त नोट्स",
+        normal: "सामान्य",
+        elevated: "बढ़ा हुआ",
+        stage1: "चरण 1 उच्च रक्तचाप",
+        stage2: "चरण 2 उच्च रक्तचाप",
+        emergency: "उच्च रक्तचाप आपातकाल",
+        lowPulse: "कम नाड़ी गति",
+        highPulse: "अधिक नाड़ी गति",
+        underweight: "कम वज़न",
+        healthyWeight: "स्वस्थ वज़न",
+        overweight: "अधिक वज़न",
+        obesity: "मोटापा",
+    },
+};
+function finiteNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function formatMetricNumber(value) {
+    return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+}
+function cleanOptionalText(value) {
+    if (typeof value !== "string")
+        return null;
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+}
+function classifyBp(systolic, diastolic) {
+    if (systolic > 180 || diastolic > 120)
+        return { key: "emergency", tone: "red" };
+    if (systolic >= 140 || diastolic >= 90)
+        return { key: "stage2", tone: "red" };
+    if ((systolic >= 130 && systolic <= 139) || (diastolic >= 80 && diastolic <= 89)) {
+        return { key: "stage1", tone: "yellow" };
+    }
+    if (systolic >= 120 && systolic <= 129 && diastolic < 80) {
+        return { key: "elevated", tone: "yellow" };
+    }
+    return { key: "normal", tone: "green" };
+}
+function classifyPulse(value) {
+    if (value < 60)
+        return { key: "lowPulse", tone: "yellow" };
+    if (value <= 100)
+        return { key: "normal", tone: "green" };
+    return { key: "highPulse", tone: "yellow" };
+}
+function classifyBmi(value) {
+    if (value < 18.5)
+        return { key: "underweight", tone: "yellow" };
+    if (value < 25)
+        return { key: "healthyWeight", tone: "green" };
+    if (value < 30)
+        return { key: "overweight", tone: "yellow" };
+    return { key: "obesity", tone: "red" };
+}
+/** Builds the recorded health assessment (vitals, BMI and medical history) rows. */
+function buildHealth(health, language) {
+    const items = [];
+    if (!health)
+        return { items };
+    const copy = HEALTH_TEXT[language];
+    const systolic = finiteNumber(health.systolicBp);
+    const diastolic = finiteNumber(health.diastolicBp);
+    if (systolic !== null || diastolic !== null) {
+        const value = `${systolic !== null ? formatMetricNumber(systolic) : "-"}/${diastolic !== null ? formatMetricNumber(diastolic) : "-"} mmHg`;
+        if (systolic !== null && diastolic !== null) {
+            const category = classifyBp(systolic, diastolic);
+            items.push({
+                key: "bloodPressure",
+                label: copy.bloodPressure,
+                value,
+                category: copy[category.key],
+                tone: category.tone,
+            });
+        }
+        else {
+            items.push({ key: "bloodPressure", label: copy.bloodPressure, value });
+        }
+    }
+    const heartRate = finiteNumber(health.heartRate);
+    if (heartRate !== null) {
+        const category = classifyPulse(heartRate);
+        items.push({
+            key: "heartRate",
+            label: copy.heartRate,
+            value: `${formatMetricNumber(heartRate)} BPM`,
+            category: copy[category.key],
+            tone: category.tone,
+        });
+    }
+    const weight = finiteNumber(health.weightKg);
+    if (weight !== null) {
+        items.push({
+            key: "weight",
+            label: copy.weight,
+            value: `${formatMetricNumber(weight)} kg`,
+        });
+    }
+    const height = finiteNumber(health.heightCm);
+    if (height !== null) {
+        items.push({
+            key: "height",
+            label: copy.height,
+            value: `${formatMetricNumber(height)} cm`,
+        });
+    }
+    let bmi = finiteNumber(health.bmi);
+    if (bmi === null && weight !== null && height !== null && height > 0) {
+        bmi = Math.round((weight / (height / 100) ** 2) * 100) / 100;
+    }
+    if (bmi !== null) {
+        const category = classifyBmi(bmi);
+        items.push({
+            key: "bmi",
+            label: copy.bmi,
+            value: bmi.toFixed(2),
+            category: copy[category.key],
+            tone: category.tone,
+        });
+    }
+    const bloodSugar = cleanOptionalText(health.bloodSugar);
+    if (bloodSugar) {
+        items.push({ key: "bloodSugar", label: copy.bloodSugar, value: bloodSugar });
+    }
+    const existingConditions = cleanOptionalText(health.existingHealthConditions);
+    if (existingConditions) {
+        items.push({
+            key: "existingConditions",
+            label: copy.existingConditions,
+            value: existingConditions,
+            wide: true,
+        });
+    }
+    const currentSymptoms = cleanOptionalText(health.currentSymptoms);
+    if (currentSymptoms) {
+        items.push({
+            key: "currentSymptoms",
+            label: copy.currentSymptoms,
+            value: currentSymptoms,
+            wide: true,
+        });
+    }
+    const additionalNotes = cleanOptionalText(health.additionalNotes);
+    if (additionalNotes) {
+        items.push({
+            key: "additionalNotes",
+            label: copy.additionalNotes,
+            value: additionalNotes,
+            wide: true,
+        });
+    }
+    return { items };
+}
 function buildOverall(score, healthyCount, improvementCount, language, labels) {
     const category = getLifestyleCategory(score);
     const percentage = getScorePercentage(score);
@@ -143,7 +328,7 @@ function buildAdvice(answers, language, category) {
     return items;
 }
 export function buildLifestyleReport(input) {
-    const { answers, language, patient } = input;
+    const { answers, language, patient, health } = input;
     const labels = REPORT_LABELS[language];
     const normalized = normalizeLifestyleAnswers(answers);
     let healthyCount = 0;
@@ -196,6 +381,7 @@ export function buildLifestyleReport(input) {
             assessmentDate: patient.assessmentDate,
             assessmentDateLabel: formatAssessmentDate(patient.assessmentDate, language),
         },
+        health: buildHealth(health, language),
         overall,
         summary,
         advice,

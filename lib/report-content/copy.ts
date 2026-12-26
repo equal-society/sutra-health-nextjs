@@ -18,6 +18,8 @@ export type ReportLabels = {
   scaleGood: string;
   healthyHabitsCount: string;
   improvementAreasCount: string;
+  healthHeading: string;
+  healthEmpty: string;
   summaryHeading: string;
   statusLabel: string;
   adviceHeading: string;
@@ -52,7 +54,9 @@ const EN: ReportLabels = {
   scaleGood: "GOOD (15-21)",
   healthyHabitsCount: "Healthy habits followed",
   improvementAreasCount: "Areas needing improvement",
-  summaryHeading: "Health Assessment Summary",
+  healthHeading: "Health Assessment",
+  healthEmpty: "No health measurements or medical history were recorded in this assessment.",
+  summaryHeading: "Lifestyle Assessment Summary",
   statusLabel: "Wellness status",
   adviceHeading: "Basic Health Advice",
   adviceEmpty: "You are doing good. No unhealthy habits were found.",
@@ -88,7 +92,9 @@ const HI: ReportLabels = {
   scaleGood: "GOOD (15-21)",
   healthyHabitsCount: "स्वस्थ आदतें अपनाई गईं",
   improvementAreasCount: "सुधार की ज़रूरत वाले क्षेत्र",
-  summaryHeading: "स्वास्थ्य मूल्यांकन सारांश",
+  healthHeading: "स्वास्थ्य मूल्यांकन",
+  healthEmpty: "इस मूल्यांकन में कोई स्वास्थ्य माप या चिकित्सा इतिहास दर्ज नहीं किया गया।",
+  summaryHeading: "जीवनशैली मूल्यांकन सारांश",
   statusLabel: "स्वास्थ्य स्थिति",
   adviceHeading: "बुनियादी स्वास्थ्य सलाह",
   adviceEmpty: "आप अच्छा कर रहे हैं। कोई अस्वस्थ आदत नहीं पाई गई।",

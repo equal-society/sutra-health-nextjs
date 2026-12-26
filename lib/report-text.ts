@@ -6,7 +6,7 @@ function tr(language: "en" | "hi", en: string, hi: string): string {
 
 /** Complete, portable plain-text version of the structured lifestyle report. */
 export function buildLifestyleReportText(report: LifestyleReport): string {
-  const { labels, language, patient, overall, summary, advice } = report;
+  const { labels, language, patient, health, overall, summary, advice } = report;
   const lines: string[] = [];
 
   lines.push(`*${report.title.toUpperCase()}*`);
@@ -26,7 +26,19 @@ export function buildLifestyleReportText(report: LifestyleReport): string {
   );
   lines.push("");
 
-  lines.push(`*B. ${labels.summaryHeading}*`);
+  lines.push(`*B. ${labels.healthHeading}*`);
+  if (health.items.length === 0) {
+    lines.push(labels.healthEmpty);
+  } else {
+    for (const item of health.items) {
+      lines.push(
+        `${item.label}: ${item.value}${item.category ? ` (${item.category})` : ""}`,
+      );
+    }
+  }
+  lines.push("");
+
+  lines.push(`*C. ${labels.summaryHeading}*`);
   lines.push(`${labels.statusLabel}: ${overall.categoryLabel}`);
   lines.push(overall.title);
   lines.push(summary.statusText);
@@ -35,7 +47,7 @@ export function buildLifestyleReportText(report: LifestyleReport): string {
   lines.push(`${labels.improvementAreasCount}: ${overall.improvementCount} / ${overall.maxScore}`);
   lines.push("");
 
-  lines.push(`*C. ${labels.adviceHeading}*`);
+  lines.push(`*D. ${labels.adviceHeading}*`);
   if (advice.length === 0) {
     lines.push(labels.adviceEmpty);
   } else {
@@ -47,11 +59,11 @@ export function buildLifestyleReportText(report: LifestyleReport): string {
   }
   lines.push("");
 
-  lines.push(`*D. ${labels.positiveHeading}*`);
+  lines.push(`*E. ${labels.positiveHeading}*`);
   lines.push(report.positiveMessage);
   lines.push("");
 
-  lines.push(`*E. ${labels.nextStepsHeading}*`);
+  lines.push(`*F. ${labels.nextStepsHeading}*`);
   lines.push(report.nextStepsMessage);
   lines.push("");
 

@@ -35,6 +35,16 @@ type PatientJoin = {
 type RecordJoinRow = {
   id: string;
   created_at: string;
+  systolic_bp: number | null;
+  diastolic_bp: number | null;
+  heart_rate: number | null;
+  weight_kg: number | null;
+  height_cm: number | null;
+  bmi: number | null;
+  blood_sugar: string | null;
+  existing_health_conditions: string | null;
+  current_symptoms: string | null;
+  additional_notes: string | null;
   lifestyle_answers: number[] | string | null;
   report_text: string | null;
   patients: PatientJoin | PatientJoin[] | null;
@@ -105,7 +115,7 @@ export async function POST(request: NextRequest) {
     let query = supabase
       .from("health_records")
       .select(
-        "id, created_at, lifestyle_answers, report_text, patients!inner(id, patient_code, full_name, mobile_number, age, gender)",
+        "id, created_at, systolic_bp, diastolic_bp, heart_rate, weight_kg, height_cm, bmi, blood_sugar, existing_health_conditions, current_symptoms, additional_notes, lifestyle_answers, report_text, patients!inner(id, patient_code, full_name, mobile_number, age, gender)",
       );
 
     if (assessmentId) {
@@ -150,6 +160,18 @@ export async function POST(request: NextRequest) {
         patientCode: patient.patient_code,
         assessmentId: row.id,
         assessmentDate: row.created_at,
+      },
+      health: {
+        systolicBp: row.systolic_bp,
+        diastolicBp: row.diastolic_bp,
+        heartRate: row.heart_rate,
+        weightKg: row.weight_kg,
+        heightCm: row.height_cm,
+        bmi: row.bmi,
+        bloodSugar: row.blood_sugar,
+        existingHealthConditions: row.existing_health_conditions,
+        currentSymptoms: row.current_symptoms,
+        additionalNotes: row.additional_notes,
       },
     });
     const reportText = buildLifestyleReportText(report);
