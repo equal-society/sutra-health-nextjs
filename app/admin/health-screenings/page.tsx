@@ -99,7 +99,9 @@ export default function AdminHealthScreeningsPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<RecordRow | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [whatsappNotice, setWhatsappNotice] = useState("");
   const reportRef = useRef<HTMLDivElement | null>(null);
 
   const query = useMemo(() => {
@@ -175,7 +177,30 @@ export default function AdminHealthScreeningsPage() {
 
   function selectRecord(row: RecordRow) {
     setActionError("");
+    setWhatsappNotice("");
     setSelected(row);
+  }
+
+  async function handleSelectedWhatsApp() {
+    if (!selected || sendingWhatsApp) return;
+    setActionError("");
+    setWhatsappNotice("");
+    setSendingWhatsApp(true);
+    try {
+      const result = await adminApiFetch("/api/health-screenings/whatsapp", {
+        method: "POST",
+        body: JSON.stringify({ assessmentId: selected.id }),
+      });
+      setWhatsappNotice(
+        `Report sent on WhatsApp to ${result.to || selected.patient?.mobile_number || "patient"} (${Number(result.parts) || 1} message(s)).`,
+      );
+    } catch (err: unknown) {
+      setActionError(
+        getErrorMessage(err, "Could not send the health report on WhatsApp. Please try again."),
+      );
+    } finally {
+      setSendingWhatsApp(false);
+    }
   }
 
   async function handleSelectedPdf() {
@@ -388,6 +413,14 @@ export default function AdminHealthScreeningsPage() {
                 >
                   Print Report
                 </button>
+                <button
+                  type="button"
+                  onClick={handleSelectedWhatsApp}
+                  disabled={!selectedReport || sendingWhatsApp}
+                  className="rounded-lg bg-[#1F8F5F] px-3 py-2 text-sm font-semibold text-white hover:bg-[#18734C] disabled:opacity-50"
+                >
+                  {sendingWhatsApp ? "Sending…" : "Send on WhatsApp"}
+                </button>
                 <button onClick={() => setSelected(null)} className="rounded-lg border border-[#D9DED7] px-3 py-2 text-sm">Close</button>
               </div>
             </div>
@@ -395,6 +428,11 @@ export default function AdminHealthScreeningsPage() {
             {actionError && (
               <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {actionError}
+              </div>
+            )}
+            {whatsappNotice && (
+              <div role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {whatsappNotice}
               </div>
             )}
 
@@ -462,7 +500,7 @@ export default function AdminHealthScreeningsPage() {
             <div className="mt-8 border-t border-[#E5E8E1] pt-6">
               <div className="mb-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#65736D]">Personalized health assessment report</p>
-                <h3 className="mt-1 text-xl font-semibold text-[#173F35]">Complete report (sections A–H)</h3>
+                <h3 className="mt-1 text-xl font-semibold text-[#173F35]">Complete report (sections A–E)</h3>
               </div>
               {selectedReport ? (
                 <LifestyleReportView report={selectedReport} />

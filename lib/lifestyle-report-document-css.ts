@@ -137,6 +137,27 @@ export const REPORT_DOCUMENT_CSS = `
 .sr-disclaimer h3 { font-size: 15px; color: #6B501E; margin-bottom: 4px; }
 .sr-footer { text-align: center; font-size: 10.5px; color: #65736D; padding-top: 4px; }
 .sr-empty { padding: 11px 13px; border: 1px dashed #C8D0C8; border-radius: 8px; color: #65736D; background: #FAFBF9; font-size: 12px; }
+.sr-score-inline { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #F7F9F7; border: 1px solid #E8ECE7; }
+.sr-score-inline-value { font-family: "DM Serif Display", "Lora", Georgia, serif; font-size: 26px; line-height: 1; color: #17413D; font-weight: 700; margin-right: 10px; }
+.sr-score-inline-value small { font-family: "Manrope", Arial, sans-serif; font-size: 12px; color: #65736D; font-weight: 500; }
+.sr-score-inline-meta { font-size: 12px; color: #3E4A45; margin-right: 8px; }
+.sr-summary-status { font-size: 12.5px; margin-bottom: 4px; color: #3E4A45; }
+.sr-summary-box { margin-top: 10px; margin-bottom: 8px; }
+.sr-summary-box p { margin-top: 0; font-size: 12.5px; }
+.sr-focus-list { margin-top: 4px; }
+.sr-category { margin-bottom: 12px; }
+.sr-category-head { background: #F1F5F1; border-left: 4px solid #17413D; border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; }
+.sr-category-head h3 { font-size: 17px; line-height: 1.3; }
+.sr-action-list { margin-top: 4px; }
+.sr-positive-block { background: #F7F9F7; border: 1px solid #DDE3DC; border-radius: 9px; padding: 12px 14px; }
+.sr-habit-list { list-style: none; margin: 0; padding: 0; }
+.sr-habit-list li { position: relative; padding-left: 20px; margin: 4px 0; font-size: 12.5px; color: #202522; }
+.sr-habit-list li:before { content: "✓"; position: absolute; left: 0; top: 0; color: #2F7A5E; font-weight: 700; }
+.sr-next-steps { margin: 0; padding-left: 18px; }
+.sr-next-steps li { margin: 6px 0; font-size: 12.5px; }
+.sr-next-steps li strong { color: #17413D; }
+.sr-next-steps li p { margin-top: 2px; }
+.sr-followup { margin-top: 5px; font-size: 12.5px; }
 
 @media print {
   @page { size: A4; margin: 13mm 12mm 15mm 12mm; }

@@ -4,12 +4,13 @@ Separate Node.js + Express backend for the Next.js site in the parent folder.
 
 ## What this backend does
 
-- `POST /api/health-screenings` - saves a patient health screening, generates a Patient ID, calculates BMI, stores the record, and returns the same dynamic 21-point lifestyle report text as the web form (sections A-H, English or Hindi). All 21 `lifestyleAnswers` are required; accepts raw Yes/No answers (`1` = Yes, the default) or legacy healthy-habit points (`1` = healthy). If `lifestyleScore` is present it is used to detect the format, and `lifestyleAnswersFormat: "raw" | "stored"` can be sent explicitly. There is no static report fallback.
+- `POST /api/health-screenings` - saves a patient health screening, generates a Patient ID, calculates BMI, stores the record, and returns the same dynamic 21-point lifestyle report text as the web form (sections A-E: Patient Information, Health Assessment Summary, Personalised Recommendations, Positive Health Habits, Next Steps; English or Hindi). All 21 `lifestyleAnswers` are required; accepts raw Yes/No answers (`1` = Yes, the default) or legacy healthy-habit points (`1` = healthy). If `lifestyleScore` is present it is used to detect the format, and `lifestyleAnswersFormat: "raw" | "stored"` can be sent explicitly. There is no static report fallback.
 - `GET /api/health-screenings` - admin-only list of screening records (supports `search`, `from`, `to`, `source`, `page`, `limit`; add `format=csv` to export CSV).
 - `POST /api/whatsapp/click` - records WhatsApp button clicks (page URL + timestamp). **Does not collect phone numbers.**
+- `POST /api/whatsapp/send-report` - admin-only; rebuilds the dynamic report from the patient's latest saved assessment responses and sends it via the Meta WhatsApp Cloud API to the patient's registered mobile number (`assessmentId`, `patientCode`, or `mobileNumber`). Returns `WHATSAPP_NOT_CONFIGURED` (HTTP 503) when Meta credentials are absent.
 - `GET /api/admin/whatsapp/*` - protected admin endpoints for dashboard stats/customers/messages.
 
-> Important: a website click cannot reveal a visitor's WhatsApp number. Health reports are shared as text by the patient (WhatsApp click-to-chat / Web Share) — no paid messaging API is used.
+> WhatsApp report delivery uses the Meta WhatsApp Cloud API (`META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, optional `META_GRAPH_API_VERSION`). The report is generated dynamically from the latest saved `lifestyle_answers` and split into multiple text messages if it exceeds the WhatsApp 4096-character text limit. Recipient numbers are normalized to `91XXXXXXXXXX` for 10-digit Indian mobiles. If credentials are not configured the endpoint fails gracefully instead of using a static report. Business-initiated free-form messages require an open WhatsApp customer-service window; otherwise Meta may require an approved template.
 
 ## Setup
 
@@ -39,7 +40,7 @@ Set in the Next.js app env (e.g. `.env.local`):
 NEXT_PUBLIC_BACKEND_URL=http://localhost:5000
 ```
 
-The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to the same-origin Next.js route `POST /api/health-screenings`, which saves directly to Supabase using `SUPABASE_SECRET_KEY`. This avoids browser-side "Failed to fetch" errors when the Express service is unavailable. The form then opens a pre-filled WhatsApp chat with Sutra Health and offers copy-to-clipboard. The Express service still serves the admin listing/CSV export and WhatsApp tracking endpoints.
+The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to the same-origin Next.js route `POST /api/health-screenings`, which saves directly to Supabase using `SUPABASE_SECRET_KEY`. This avoids browser-side "Failed to fetch" errors when the Express service is unavailable. The result screen can send the same dynamically rebuilt report to the patient's WhatsApp number via the same-origin `POST /api/health-screenings/whatsapp` route (configure `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID` and optional `META_GRAPH_API_VERSION` in the Next.js `.env.local`), and also offers click-to-chat sharing, copy-to-clipboard, PDF download and print. The Express service serves the admin listing/CSV export, WhatsApp tracking, and admin WhatsApp report sending endpoints.
 
 ## Admin dashboard
 
@@ -56,11 +57,12 @@ Public:
 - `POST /api/health-screenings` - create screening + return dynamic `report` and `reportText` (same builder as the web report)
 - `node scripts/backfill-dynamic-reports.mjs` (from `backend/`) - replaces old static `"HEALTH SCREENING REPORT"` texts in `health_records` with the dynamic report built from the saved 21 answers.
 
-> The report modules in `backend/src/report/` are generated from `lib/` so the web and WhatsApp flows stay in sync. After changing content or logic in `lib/lifestyle-report.ts`, `lib/report-builder.ts`, `lib/report-text.ts`, or `lib/report-content/*`, run `node scripts/sync-backend-report.mjs` from the repository root.
+> The report modules in `backend/src/report/` are generated from `lib/` so the web and WhatsApp flows stay in sync. After changing content or logic in `lib/recommendation-config.ts`, `lib/lifestyle-report.ts`, `lib/report-builder.ts`, `lib/report-text.ts`, or `lib/report-content/*`, run `node scripts/sync-backend-report.mjs` from the repository root. Run `npm run verify-report` from the repository root to execute the three-profile validation (mostly healthy, mixed, mostly unhealthy; checks recommendations only for unhealthy answers, no question/answer leaks, no duplicates, stored-answer rebuild parity and WhatsApp chunking).
 - `POST /api/whatsapp/click` - record WhatsApp button click
 
 Admin (require `Authorization: Bearer <supabase-access-token>` and allowed email):
 
+- `POST /api/whatsapp/send-report` - send the dynamic report to the patient's WhatsApp number
 - `GET /api/health-screenings?search=&from=&to=&source=&page=&limit=&format=csv`
 - `GET /api/admin/whatsapp/stats`
 - `GET /api/admin/whatsapp/customers?search=&from=&to=&page=&limit=`
@@ -72,4 +74,4 @@ Admin (require `Authorization: Bearer <supabase-access-token>` and allowed email
 - Never put `SUPABASE_SERVICE_ROLE_KEY` in frontend code.
 - Admin API access is restricted by Supabase Auth token + `ADMIN_EMAILS`.
 - Patient consent is required before saving a health screening.
-- The health report is shared as plain text by the patient; no private public report URL is generated.
+- The health report is delivered as plain text to the patient's registered WhatsApp number or shared by the patient; no private public report URL is generated. Meta credentials stay server-side only.

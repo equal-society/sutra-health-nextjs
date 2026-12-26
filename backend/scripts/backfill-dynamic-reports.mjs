@@ -5,8 +5,8 @@ import { buildLifestyleReportText } from "../src/report/report-text.js";
 import { storedPointsToAnswers } from "../src/report/lifestyle-report.js";
 
 const dryRun = process.argv.includes("--dry-run");
-const DYNAMIC_TITLE_EN = "PERSONALIZED HEALTH & LIFESTYLE REPORT";
-const DYNAMIC_TITLE_HI = "व्यक्तिगत स्वास्थ्य और जीवनशैली रिपोर्ट";
+const DYNAMIC_TITLE_EN = "*PERSONALIZED HEALTH & LIFESTYLE REPORT*";
+const DYNAMIC_TITLE_HI = "*व्यक्तिगत स्वास्थ्य और जीवनशैली रिपोर्ट*";
 
 if (!supabase) {
   console.error("Supabase is not configured in backend/.env");

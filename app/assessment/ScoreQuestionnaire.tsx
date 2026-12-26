@@ -18,7 +18,7 @@ import {
   printLifestyleReport,
 } from "@/lib/lifestyle-report-pdf";
 import { LIFESTYLE_QUESTIONS } from "@/lib/lifestyle-questions";
-import { CheckCircle2, Download, FileText, Languages, Printer } from "lucide-react";
+import { CheckCircle2, Download, FileText, Languages, MessageCircle, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const WHATSAPP_NUMBER = "919013103676";
@@ -122,7 +122,12 @@ const HI: Record<string, string> = {
   "Copy report": "रिपोर्ट कॉपी करें",
   "Edit details": "विवरण संपादित करें",
   Privacy: "गोपनीयता",
-  "No private report link is created. The report is shared only when you choose to download, print or share it as text.": "कोई निजी रिपोर्ट लिंक नहीं बनाया जाता। रिपोर्ट केवल तब साझा की जाती है जब आप उसे डाउनलोड, प्रिंट या टेक्स्ट के रूप में साझा करना चुनते हैं।",
+  "No public report link is created. The report is shared only when you choose to download, print, send it to your WhatsApp number or share it as text.": "कोई सार्वजनिक रिपोर्ट लिंक नहीं बनाया जाता। रिपोर्ट केवल तब साझा की जाती है जब आप उसे डाउनलोड, प्रिंट, अपने WhatsApp नंबर पर भेजना या टेक्स्ट के रूप में साझा करना चुनते हैं।",
+  "Send to my WhatsApp": "मेरे WhatsApp पर भेजें",
+  "Sending on WhatsApp...": "WhatsApp पर भेजा जा रहा है...",
+  "Your report has been sent to your WhatsApp number ({parts} message(s)).": "आपकी रिपोर्ट आपके WhatsApp नंबर पर भेज दी गई है ({parts} संदेश)।",
+  "Could not send the report on WhatsApp. Please try again.": "WhatsApp पर रिपोर्ट भेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
+  "WhatsApp sending is not available right now. Please use Share on WhatsApp or Copy report instead.": "WhatsApp भेजना अभी उपलब्ध नहीं है। कृपया इसके बजाय WhatsApp पर साझा करें या रिपोर्ट कॉपी करें।",
   "This tool is for health screening and self-reflection. It is not a diagnosis or medical advice.": "यह उपकरण स्वास्थ्य जाँच और आत्म-चिंतन के लिए है। यह निदान या चिकित्सा सलाह नहीं है।",
   "Name is required.": "नाम आवश्यक है।",
   "Mobile number is required.": "मोबाइल नंबर आवश्यक है।",
@@ -166,7 +171,7 @@ const HI: Record<string, string> = {
   "Healthy habits followed": "अपनाई गई स्वस्थ आदतें",
   "Areas needing improvement": "सुधार की ज़रूरत वाले क्षेत्र",
   "Assessment ID": "मूल्यांकन आईडी",
-  "Your answers were saved securely. Your complete personalized report includes food and nutrition advice for all 14 food parameters, lifestyle advice for all 7 lifestyle parameters, an improvement plan and a 30-day plan.": "आपके उत्तर सुरक्षित रूप से सहेजे गए हैं। आपकी पूरी व्यक्तिगत रिपोर्ट में सभी 14 भोजन पैरामीटर के लिए भोजन व पोषण सलाह, सभी 7 जीवनशैली पैरामीटर के लिए सलाह, सुधार योजना और 30-दिन की योजना शामिल है।",
+  "Your answers were saved securely. Your complete personalized report includes your health assessment summary, recommendations only for areas that need improvement, your positive habits and practical next steps.": "आपके उत्तर सुरक्षित रूप से सहेजे गए हैं। आपकी पूरी व्यक्तिगत रिपोर्ट में स्वास्थ्य मूल्यांकन सारांश, केवल उन क्षेत्रों के लिए सिफारिशें जिनमें सुधार की ज़रूरत है, आपकी सकारात्मक आदतें और आगे के व्यावहारिक कदम शामिल हैं।",
   "Open the full report to review every section. Download PDF or print works for the entire report.": "हर अनुभाग देखने के लिए पूरी रिपोर्ट खोलें। PDF डाउनलोड या प्रिंट पूरी रिपोर्ट के लिए काम करता है।",
   "Plain text report": "सादा टेक्स्ट रिपोर्ट",
   "Your report is ready": "आपकी रिपोर्ट तैयार है",
@@ -240,6 +245,8 @@ export default function ScoreQuestionnaire() {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfProgress, setPdfProgress] = useState(0);
   const [actionError, setActionError] = useState("");
+  const [whatsappNotice, setWhatsappNotice] = useState("");
+  const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -373,6 +380,7 @@ export default function ScoreQuestionnaire() {
       });
       setShowFullReport(false);
       setActionError("");
+      setWhatsappNotice("");
       setPdfProgress(0);
       window.requestAnimationFrame(() => document.getElementById("report-result")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (err: unknown) {
@@ -403,6 +411,43 @@ export default function ScoreQuestionnaire() {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setActionError(t("Could not copy the report. Please try again."));
+    }
+  }
+  async function handleSendWhatsAppReport() {
+    if (!result || sendingWhatsApp) return;
+    setActionError("");
+    setWhatsappNotice("");
+    setSendingWhatsApp(true);
+    try {
+      const res = await fetch("/api/health-screenings/whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assessmentId: result.assessmentId }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        if (json?.code === "WHATSAPP_NOT_CONFIGURED") {
+          throw new Error(
+            t("WhatsApp sending is not available right now. Please use Share on WhatsApp or Copy report instead."),
+          );
+        }
+        throw new Error(
+          json?.error || t("Could not send the report on WhatsApp. Please try again."),
+        );
+      }
+      setWhatsappNotice(
+        t("Your report has been sent to your WhatsApp number ({parts} message(s)).", {
+          parts: Number(json?.parts) || 1,
+        }),
+      );
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof TypeError
+          ? t("Unable to reach the report service. Please check your connection and try again.")
+          : getErrorMessage(err, t("Could not send the report on WhatsApp. Please try again.")),
+      );
+    } finally {
+      setSendingWhatsApp(false);
     }
   }
   function handleWhatsAppShare() {
@@ -445,6 +490,7 @@ export default function ScoreQuestionnaire() {
     setResult(null);
     setShowFullReport(false);
     setActionError("");
+    setWhatsappNotice("");
     setSubmitError("");
     setStep(1);
     window.requestAnimationFrame(() => document.getElementById("assessment-flow")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -645,7 +691,7 @@ export default function ScoreQuestionnaire() {
                       </p>
                       <h2 className="mt-2 font-[var(--font-serif)] text-3xl text-[var(--sutra-ink)] sm:text-4xl">{t("Your report is ready")}</h2>
                       <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--sutra-muted)]">
-                        {t("Your answers were saved securely. Your complete personalized report includes food and nutrition advice for all 14 food parameters, lifestyle advice for all 7 lifestyle parameters, an improvement plan and a 30-day plan.")}
+                        {t("Your answers were saved securely. Your complete personalized report includes your health assessment summary, recommendations only for areas that need improvement, your positive habits and practical next steps.")}
                       </p>
                     </div>
                     <div className="shrink-0 border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] px-4 py-3">
@@ -688,6 +734,11 @@ export default function ScoreQuestionnaire() {
                       {actionError}
                     </div>
                   )}
+                  {whatsappNotice && (
+                    <div role="status" className="mt-4 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                      {whatsappNotice}
+                    </div>
+                  )}
 
                   <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <button
@@ -717,7 +768,16 @@ export default function ScoreQuestionnaire() {
                       <Printer size={17} strokeWidth={1.9} aria-hidden="true" />
                       {t("Print Report")}
                     </button>
-                    <button type="button" onClick={handleWhatsAppShare} className="inline-flex min-h-12 items-center justify-center bg-[#1F8F5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#18734C]">{t("Share on WhatsApp")}</button>
+                    <button
+                      type="button"
+                      onClick={handleSendWhatsAppReport}
+                      disabled={sendingWhatsApp}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 bg-[#1F8F5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#18734C] disabled:opacity-60"
+                    >
+                      <MessageCircle size={17} strokeWidth={1.9} aria-hidden="true" />
+                      {sendingWhatsApp ? t("Sending on WhatsApp...") : t("Send to my WhatsApp")}
+                    </button>
+                    <button type="button" onClick={handleWhatsAppShare} className="inline-flex min-h-12 items-center justify-center border border-[#1F8F5F] bg-white px-5 py-3 text-sm font-semibold text-[#18734C] hover:bg-[#EAF6EF]">{t("Share on WhatsApp")}</button>
                     <button type="button" onClick={handleCopy} className="inline-flex min-h-12 items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-semibold text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">{copied ? t("Copied") : t("Copy report")}</button>
                     <button type="button" onClick={startEdit} className="inline-flex min-h-12 items-center justify-center border border-[var(--sutra-border-strong)] bg-white px-5 py-3 text-sm font-medium text-[var(--sutra-ink)] hover:bg-[var(--sutra-pale-sage)]">{t("Edit details")}</button>
                   </div>
@@ -739,7 +799,7 @@ export default function ScoreQuestionnaire() {
 
                   <div className="mt-6 border border-[var(--sutra-border)] bg-[var(--sutra-pale-sage)] p-4 text-xs leading-5 text-[var(--sutra-muted)]">
                     <p className="font-semibold text-[var(--sutra-ink)]">{t("Privacy")}</p>
-                    <p className="mt-1">{t("No private report link is created. The report is shared only when you choose to download, print or share it as text.")}</p>
+                    <p className="mt-1">{t("No public report link is created. The report is shared only when you choose to download, print, send it to your WhatsApp number or share it as text.")}</p>
                   </div>
 
                   {showFullReport && (

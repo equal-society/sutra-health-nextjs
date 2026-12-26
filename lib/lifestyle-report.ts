@@ -5,8 +5,10 @@ import {
   type YesNo,
   type ReportLabels,
 } from "./report-content";
+import type { RecommendationCategoryId } from "./recommendation-config";
 
 export type { ReportLanguage, YesNo, ReportLabels } from "./report-content";
+export type { RecommendationCategoryId } from "./recommendation-config";
 
 export type LifestyleCategory = "POOR" | "AVERAGE" | "GOOD";
 export type ScaleStatus = "green" | "yellow" | "red";
@@ -14,72 +16,51 @@ export type PriorityLevel = "high" | "moderate";
 
 export type LifestyleQuestion = { en: string; hi: string };
 
-export type ReportAdviceItem = {
-  number: number;
+/**
+ * A single triggered improvement recommendation. Only unhealthy answers create
+ * these items; healthy answers never produce improvement advice. Deliberately
+ * does not store the original question, Yes/No answer or response assessment.
+ */
+export type ReportRecommendationItem = {
+  /** Zero-based assessment question index used internally for ordering. */
   index: number;
   title: string;
-  question: string;
-  answer: "Yes" | "No";
-  answerLabel: string;
-  healthy: boolean;
-  needsImprovement: boolean;
-  status: ScaleStatus;
-  statusLabel: string;
   impact: PriorityLevel;
-  assessment: string;
-  advice: string;
-  quickAction: string;
-  alternatives: string[];
-  dailyActions: string[];
-  benefit: string;
-};
-
-export type ReportPriority = {
-  rank: number;
-  number: number;
-  index: number;
-  title: string;
-  priority: PriorityLevel;
   priorityLabel: string;
-  why: string;
-  action: string;
-};
-
-export type ReportPlanSection = {
-  title: string;
   advice: string;
   actions: string[];
 };
 
-export type RoutineStep = {
-  time: string;
+export type ReportRecommendationCategory = {
+  id: RecommendationCategoryId;
+  title: string;
+  items: ReportRecommendationItem[];
+};
+
+export type ReportPositiveHabit = {
+  index: number;
+  label: string;
+};
+
+export type ReportNextStep = {
+  categoryId: RecommendationCategoryId;
   title: string;
   detail: string;
 };
 
-export type PositiveHabit = {
-  number: number;
-  index: number;
-  title: string;
-  question: string;
-  answerLabel: string;
-  currentHabit: string;
-  encouragement: string;
-  whyItMatters: string;
+export type ReportSummary = {
+  /** Short description of the current wellness status (score band summary). */
+  statusText: string;
+  /** Brief, dynamic summary of the improvement areas or healthy status. */
+  improvementSummary: string;
+  /** Titles of the categories that need improvement (empty when all healthy). */
+  focusAreas: string[];
 };
 
-export type WeekPlan = {
-  week: number;
-  title: string;
-  focus: string;
-  actions: string[];
-};
-
-export type ReportFinalSummary = {
-  currentAssessment: string;
-  majorDietaryConcerns: string;
-  positiveHabits: string;
-  priorityImprovements: string[];
+export type ReportNextSteps = {
+  intro: string;
+  steps: ReportNextStep[];
+  allHealthyMessage: string;
   followUp: string;
 };
 
@@ -113,28 +94,17 @@ export type LifestyleReport = {
   labels: ReportLabels;
   patient: ReportPatient;
   overall: ReportOverall;
-  foodAdvice: ReportAdviceItem[];
-  lifestyleAdvice: ReportAdviceItem[];
-  plan: {
-    intro: string;
-    topPriorities: ReportPriority[];
-    topPrioritiesEmpty: string;
-    dailyFoodPlan: string[];
-    activity: ReportPlanSection;
-    hydration: ReportPlanSection;
-    sleep: ReportPlanSection;
-    stress: ReportPlanSection;
-    routine: RoutineStep[];
-  };
-  positiveHabits: PositiveHabit[];
+  summary: ReportSummary;
+  recommendations: ReportRecommendationCategory[];
+  recommendationsIntro: string;
+  positiveHabits: ReportPositiveHabit[];
   positiveHabitsIntro: string;
-  thirtyDayPlan: WeekPlan[];
-  finalSummary: ReportFinalSummary;
+  nextSteps: ReportNextSteps;
   disclaimer: string;
 };
 
 export type BuildLifestyleReportInput = {
-  answers: YesNo[];
+  answers: Array<YesNo | null | undefined>;
   language: ReportLanguage;
   patient: {
     name: string;
@@ -167,13 +137,31 @@ export function getAnswerPoints(index: number, answer: YesNo): 0 | 1 {
   return isHealthyAnswer(index, answer) ? 1 : 0;
 }
 
-/** Server-side scoring rule for all 21 raw Yes/No answers. */
-export function calculateLifestyleScore(answers: YesNo[]): number {
-  let score = 0;
+/**
+ * Normalize any stored/submitted list into a fixed-length array aligned with
+ * the 21 questions. Missing or invalid entries become `null` so callers can
+ * skip them safely instead of scoring them as healthy or unhealthy.
+ */
+export function normalizeLifestyleAnswers(value: unknown): Array<YesNo | null> {
+  const source = Array.isArray(value) ? value : [];
+  const normalized: Array<YesNo | null> = [];
   for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
-    const answer: YesNo = answers[index] === 1 ? 1 : 0;
-    score += getAnswerPoints(index, answer);
+    const entry = source[index];
+    if (entry === 0 || entry === false || entry === "0") normalized.push(0);
+    else if (entry === 1 || entry === true || entry === "1") normalized.push(1);
+    else normalized.push(null);
   }
+  return normalized;
+}
+
+/** Server-side scoring rule for all 21 raw Yes/No answers (missing entries add 0 points). */
+export function calculateLifestyleScore(answers: Array<YesNo | null | undefined>): number {
+  let score = 0;
+  const normalized = normalizeLifestyleAnswers(answers);
+  normalized.forEach((answer, index) => {
+    if (answer === null) return;
+    score += getAnswerPoints(index, answer);
+  });
   return score;
 }
 
@@ -201,14 +189,35 @@ export function storedPointToAnswer(index: number, point: number): YesNo {
 }
 
 /** Convert raw answers into the 1 = healthy habit point format stored in health_records.lifestyle_answers. */
-export function answersToStoredPoints(answers: YesNo[]): YesNo[] {
-  return answers.map((answer, index) => (isHealthyAnswer(index, answer) ? 1 : 0));
+export function answersToStoredPoints(answers: Array<YesNo | null | undefined>): YesNo[] {
+  const normalized = normalizeLifestyleAnswers(answers);
+  return normalized.map((answer, index) =>
+    answer === null ? 0 : isHealthyAnswer(index, answer) ? 1 : 0,
+  );
+}
+
+/**
+ * Parse the stored healthy-point array (JSON string or array of 21 values).
+ * Returns null when the stored value is missing or has the wrong shape.
+ */
+export function normalizeStoredPoints(value: unknown): number[] | null {
+  let parsed = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(parsed) || parsed.length !== MAX_LIFESTYLE_SCORE) return null;
+  return parsed.map((entry) => (Number(entry) ? 1 : 0));
 }
 
 /** Convert stored health_records.lifestyle_answers back to raw Yes/No answers. */
-export function storedPointsToAnswers(points: number[] | null | undefined): YesNo[] | null {
-  if (!Array.isArray(points) || points.length !== MAX_LIFESTYLE_SCORE) return null;
-  return points.map((point, index) => storedPointToAnswer(index, Number(point) ? 1 : 0));
+export function storedPointsToAnswers(points: unknown): YesNo[] | null {
+  const normalized = normalizeStoredPoints(points);
+  if (!normalized) return null;
+  return normalized.map((point, index) => storedPointToAnswer(index, point));
 }
 
 /** Validate that a payload contains exactly 21 Yes/No answers. */

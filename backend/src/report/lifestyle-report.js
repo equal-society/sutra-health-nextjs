@@ -18,13 +18,34 @@ export function isHealthyAnswer(index, answer) {
 export function getAnswerPoints(index, answer) {
     return isHealthyAnswer(index, answer) ? 1 : 0;
 }
-/** Server-side scoring rule for all 21 raw Yes/No answers. */
+/**
+ * Normalize any stored/submitted list into a fixed-length array aligned with
+ * the 21 questions. Missing or invalid entries become `null` so callers can
+ * skip them safely instead of scoring them as healthy or unhealthy.
+ */
+export function normalizeLifestyleAnswers(value) {
+    const source = Array.isArray(value) ? value : [];
+    const normalized = [];
+    for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
+        const entry = source[index];
+        if (entry === 0 || entry === false || entry === "0")
+            normalized.push(0);
+        else if (entry === 1 || entry === true || entry === "1")
+            normalized.push(1);
+        else
+            normalized.push(null);
+    }
+    return normalized;
+}
+/** Server-side scoring rule for all 21 raw Yes/No answers (missing entries add 0 points). */
 export function calculateLifestyleScore(answers) {
     let score = 0;
-    for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
-        const answer = answers[index] === 1 ? 1 : 0;
+    const normalized = normalizeLifestyleAnswers(answers);
+    normalized.forEach((answer, index) => {
+        if (answer === null)
+            return;
         score += getAnswerPoints(index, answer);
-    }
+    });
     return score;
 }
 export function getLifestyleCategory(score) {
@@ -53,13 +74,33 @@ export function storedPointToAnswer(index, point) {
 }
 /** Convert raw answers into the 1 = healthy habit point format stored in health_records.lifestyle_answers. */
 export function answersToStoredPoints(answers) {
-    return answers.map((answer, index) => (isHealthyAnswer(index, answer) ? 1 : 0));
+    const normalized = normalizeLifestyleAnswers(answers);
+    return normalized.map((answer, index) => answer === null ? 0 : isHealthyAnswer(index, answer) ? 1 : 0);
+}
+/**
+ * Parse the stored healthy-point array (JSON string or array of 21 values).
+ * Returns null when the stored value is missing or has the wrong shape.
+ */
+export function normalizeStoredPoints(value) {
+    let parsed = value;
+    if (typeof value === "string") {
+        try {
+            parsed = JSON.parse(value);
+        }
+        catch {
+            return null;
+        }
+    }
+    if (!Array.isArray(parsed) || parsed.length !== MAX_LIFESTYLE_SCORE)
+        return null;
+    return parsed.map((entry) => (Number(entry) ? 1 : 0));
 }
 /** Convert stored health_records.lifestyle_answers back to raw Yes/No answers. */
 export function storedPointsToAnswers(points) {
-    if (!Array.isArray(points) || points.length !== MAX_LIFESTYLE_SCORE)
+    const normalized = normalizeStoredPoints(points);
+    if (!normalized)
         return null;
-    return points.map((point, index) => storedPointToAnswer(index, Number(point) ? 1 : 0));
+    return normalized.map((point, index) => storedPointToAnswer(index, point));
 }
 /** Validate that a payload contains exactly 21 Yes/No answers. */
 export function parseYesNoAnswers(value) {
