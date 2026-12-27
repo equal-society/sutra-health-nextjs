@@ -1,4 +1,4 @@
-﻿import { randomUUID } from "node:crypto";
+﻿import { randomInt, randomUUID } from "node:crypto";
 import { supabase, requireSupabase } from "../lib/supabase.js";
 import { buildLifestyleReport } from "../report/report-builder.js";
 import { buildLifestyleReportText } from "../report/report-text.js";
@@ -80,13 +80,12 @@ function calcBmi(heightCm, weightKg) {
 }
 
 function makePatientCode() {
-  // Human-friendly unique-ish code; DB unique constraint is the real guard.
-  const n = Math.floor(100000 + Math.random() * 900000);
-  return `HLT-${n}`;
+  // Human-friendly code; DB unique constraint is the real guard.
+  return `HLT-${randomInt(100000, 1000000)}`;
 }
 
 async function insertPatientWithUniqueCode(patientPayload) {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
     const patient_code = makePatientCode();
     const { data, error } = await supabase
       .from("patients")

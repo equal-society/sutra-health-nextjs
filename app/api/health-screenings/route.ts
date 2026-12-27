@@ -1,4 +1,4 @@
-﻿import { randomUUID } from "node:crypto";
+﻿import { randomInt, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -88,67 +88,14 @@ function calcBmi(heightCm: number | null, weightKg: number | null): number | nul
 }
 
 function makePatientCode(): string {
-  return `HLT-${Math.floor(100000 + Math.random() * 900000)}`;
+  return `HLT-${randomInt(100000, 1000000)}`;
 }
 
-async function findExistingPatient(fullName: string, mobileNumber: string): Promise<PatientRow | null> {
-  if (!supabase) throw new Error("Supabase is not configured.");
-  const { data, error } = await supabase
-    .from("patients")
-    .select(
-      "id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at",
-    )
-    .eq("mobile_number", mobileNumber)
-    .order("created_at", { ascending: false })
-    .limit(25);
-  if (error) throw error;
-
-  const normalizedName = fullName.trim().toLowerCase();
-  return (
-    ((data || []) as PatientRow[]).find(
-      (row) =>
-        row.mobile_number.replace(/[^\d+]/g, "") === mobileNumber &&
-        row.full_name.trim().toLowerCase() === normalizedName,
-    ) ?? null
-  );
-}
-
-async function getOrCreatePatient(payload: {
-  full_name: string;
-  mobile_number: string;
-  age: number;
-  gender: string;
-  location: string | null;
-  registration_source: string;
-}): Promise<PatientRow> {
-  const existing = await findExistingPatient(payload.full_name, payload.mobile_number);
-  if (existing) {
-    // Keep the patient's profile details current while preserving one patient
-    // record (and Patient ID) across multiple assessment submissions.
-    const patch: Partial<Pick<PatientRow, "full_name" | "age" | "gender" | "location">> = {};
-    if (existing.full_name !== payload.full_name) patch.full_name = payload.full_name;
-    if (existing.age !== payload.age) patch.age = payload.age;
-    if (existing.gender !== payload.gender) patch.gender = payload.gender;
-    if (payload.location && existing.location !== payload.location) {
-      patch.location = payload.location;
-    }
-    if (!supabase) throw new Error("Supabase is not configured.");
-    if (Object.keys(patch).length === 0) return existing;
-
-    const { data, error } = await supabase
-      .from("patients")
-      .update(patch)
-      .eq("id", existing.id)
-      .select(
-        "id, patient_code, full_name, mobile_number, age, gender, location, registration_source, created_at",
-      )
-      .single();
-    if (error) throw error;
-    return data as PatientRow;
-  }
-  return insertPatientWithUniqueCode(payload);
-}
-
+/**
+ * Every assessment submission gets its own patient row and Patient ID. The
+ * database unique constraint on patients.patient_code is the final guarantee,
+ * and we retry with a fresh code if a collision occurs.
+ */
 async function insertPatientWithUniqueCode(payload: {
   full_name: string;
   mobile_number: string;
@@ -159,7 +106,7 @@ async function insertPatientWithUniqueCode(payload: {
 }): Promise<PatientRow> {
   if (!supabase) throw new Error("Supabase is not configured.");
 
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
     const { data, error } = await supabase
       .from("patients")
       .insert({ ...payload, patient_code: makePatientCode() })
@@ -289,7 +236,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const createdAt = new Date().toISOString();
-    const patient = await getOrCreatePatient({
+    const patient = await insertPatientWithUniqueCode({
       full_name: fullName,
       mobile_number: mobileNumber,
       age: age as number,
