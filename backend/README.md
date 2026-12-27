@@ -40,7 +40,7 @@ Set in the Next.js app env (e.g. `.env.local`):
 NEXT_PUBLIC_BACKEND_URL=http://localhost:5000
 ```
 
-The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to the same-origin Next.js route `POST /api/health-screenings`, which saves directly to Supabase using `SUPABASE_SECRET_KEY`. This avoids browser-side "Failed to fetch" errors when the Express service is unavailable. The result screen can send the same dynamically rebuilt report to the patient's WhatsApp number via the same-origin `POST /api/health-screenings/whatsapp` route (configure `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID` and optional `META_GRAPH_API_VERSION` in the Next.js `.env.local`), and also offers click-to-chat sharing, copy-to-clipboard, PDF download and print. The Express service serves the admin listing/CSV export, WhatsApp tracking, and admin WhatsApp report sending endpoints.
+The assessment form (`app/assessment/ScoreQuestionnaire.tsx`) posts to the same-origin Next.js route `POST /api/health-screenings`, which saves directly to Supabase using `SUPABASE_SECRET_KEY`. This avoids browser-side "Failed to fetch" errors when the Express service is unavailable. The result screen offers click-to-chat sharing on WhatsApp, copy-to-clipboard, PDF download and print. The same-origin `POST /api/health-screenings/whatsapp` route remains available for the admin health screenings page to send the dynamically rebuilt report to the patient's registered WhatsApp number (configure `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID` and optional `META_GRAPH_API_VERSION` in the Next.js `.env.local`). The Express service serves the admin listing/CSV export, WhatsApp tracking, and admin WhatsApp report sending endpoints.
 
 ## Admin dashboard
 
