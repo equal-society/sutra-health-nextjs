@@ -52,15 +52,14 @@ const health = {
 };
 
 const GROUP_RANGES = [
-  { key: "avoid", color: "red", start: 0, end: 7, heading: "Avoid", circleLabel: "Red circle" },
-  { key: "consume", color: "green", start: 7, end: 14, heading: "Consume more of", circleLabel: "Green circle" },
+  { key: "avoid", color: "red", start: 0, end: 7, heading: "Avoid" },
+  { key: "consume", color: "green", start: 7, end: 14, heading: "Consume more of" },
   {
     key: "follow",
     color: "yellow",
     start: 14,
     end: 21,
     heading: "Follow these healthy practices",
-    circleLabel: "Yellow circle",
   },
 ];
 
@@ -99,7 +98,7 @@ function assertCircleGroups(report, unhealthyIndices, profileName) {
     assert.equal(group.key, range.key, `${profileName}: group key ${range.key}`);
     assert.equal(group.color, range.color, `${profileName}: group color ${range.color}`);
     assert.equal(group.adviceHeading, range.heading, `${profileName}: group heading`);
-    assert.equal(group.circleLabel, range.circleLabel, `${profileName}: group circle label`);
+    assert.equal("circleLabel" in group, false, `${profileName}: no written circle color name`);
     assert.equal(group.maxScore, 7, `${profileName}: group max score`);
     assert.equal(group.score, expectedHealthy, `${profileName}: group score ${range.key}`);
     assert.equal(group.healthyCount, expectedHealthy, `${profileName}: healthy count ${range.key}`);
@@ -330,20 +329,19 @@ for (const profile of profiles) {
   const circleEmoji = { red: "🔴", green: "🟢", yellow: "🟡" };
   for (const group of report.circleGroups) {
     assert.ok(
-      reportText.includes(
-        `*${circleEmoji[group.color]} ${group.circleLabel.toUpperCase()}*`,
-      ),
-      `${profile.name}: circle label in text (${group.key})`,
+      reportText.includes(`*${circleEmoji[group.color]} ${group.adviceHeading}:*`),
+      `${profile.name}: colored circle and advice heading in text (${group.key})`,
     );
     assert.ok(
       reportText.includes(`Score: ${group.score}/${group.maxScore}`),
       `${profile.name}: circle score in text (${group.key})`,
     );
-    assert.ok(
-      reportText.includes(`*${group.adviceHeading}:*`),
-      `${profile.name}: advice heading in text (${group.key})`,
-    );
   }
+  assert.equal(
+    /red circle|green circle|yellow circle/i.test(reportText),
+    false,
+    `${profile.name}: reports must not spell out circle color names`,
+  );
   for (const item of report.advice) {
     assert.ok(reportText.includes(item.title), `${profile.name}: advice title in text`);
     assert.ok(reportText.includes(item.advice), `${profile.name}: basic advice in text`);
@@ -602,9 +600,10 @@ console.log("✓ reports and basic advice differ across all three profiles with 
   assert.ok(text.includes("अधिक नाड़ी गति"));
   assert.ok(report.health.items.some((item) => item.category === "चरण 2 उच्च रक्तचाप"));
   assert.ok(text.includes("*C. जीवनशैली मूल्यांकन सारांश*"));
-  assert.ok(text.includes("🔴 लाल वृत्त"));
-  assert.ok(text.includes("🟢 हरा वृत्त"));
-  assert.ok(text.includes("🟡 पीला वृत्त"));
+  assert.ok(text.includes("*🔴 परहेज़ करें:*"));
+  assert.ok(text.includes("*🟢 अधिक सेवन करें:*"));
+  assert.ok(text.includes("*🟡 इन स्वस्थ आदतों का पालन करें:*"));
+  assert.equal(/लाल वृत्त|हरा वृत्त|पीला वृत्त/.test(text), false);
   assert.ok(text.includes("स्कोर: 6/7"));
   assert.equal(text.split("स्कोर: 6/7").length - 1, 3);
   assert.ok(text.includes("*फॉलो-अप*"));

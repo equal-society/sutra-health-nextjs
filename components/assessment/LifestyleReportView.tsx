@@ -209,14 +209,14 @@ export default function LifestyleReportView({ report }: { report: LifestyleRepor
                   className={`rounded-xl border border-l-4 border-[#DDE3DC] ${style.border} bg-white p-4 sm:p-5`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <span
                         className={`inline-block h-5 w-5 shrink-0 rounded-full ${style.dot}`}
                         aria-hidden="true"
                       />
-                      <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#65736D]">
-                        {group.circleLabel}
-                      </span>
+                      <h3 className="font-[var(--font-serif)] text-xl font-semibold leading-snug text-[#17413D]">
+                        {group.adviceHeading}
+                      </h3>
                     </div>
                     <span
                       className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${style.badge}`}
@@ -224,10 +224,6 @@ export default function LifestyleReportView({ report }: { report: LifestyleRepor
                       {labels.groupScoreLabel}: {group.score}/{group.maxScore}
                     </span>
                   </div>
-
-                  <h3 className="mt-3 font-[var(--font-serif)] text-xl font-semibold leading-snug text-[#17413D]">
-                    {group.adviceHeading}
-                  </h3>
 
                   {group.items.length > 0 && (
                     <ol className="mt-3 space-y-3">

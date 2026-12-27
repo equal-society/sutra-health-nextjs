@@ -410,7 +410,6 @@ const CIRCLE_GROUPS = [
         color: "red",
         start: 0,
         end: 7,
-        circleLabelKey: "circleRed",
         headingKey: "avoidHeading",
     },
     {
@@ -418,7 +417,6 @@ const CIRCLE_GROUPS = [
         color: "green",
         start: 7,
         end: 14,
-        circleLabelKey: "circleGreen",
         headingKey: "consumeHeading",
     },
     {
@@ -426,7 +424,6 @@ const CIRCLE_GROUPS = [
         color: "yellow",
         start: 14,
         end: 21,
-        circleLabelKey: "circleYellow",
         headingKey: "followHeading",
     },
 ];
@@ -469,7 +466,6 @@ function buildCircleGroups(answers, advice, language, labels) {
         return {
             key: definition.key,
             color: definition.color,
-            circleLabel: labels[definition.circleLabelKey],
             adviceHeading: labels[definition.headingKey],
             score: healthyCount,
             maxScore: 7,

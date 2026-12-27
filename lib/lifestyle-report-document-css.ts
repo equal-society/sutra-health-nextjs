@@ -176,31 +176,22 @@ export const REPORT_DOCUMENT_CSS = `
 .sr-group-red { border-left-color: #C62828; }
 .sr-group-green { border-left-color: #2F7A5E; }
 .sr-group-yellow { border-left-color: #D4A017; }
-.sr-circle-head { width: 100%; border-collapse: collapse; }
-.sr-circle-head td { padding: 0; vertical-align: middle; }
+.sr-circle-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sr-circle-title { display: flex; align-items: center; min-width: 0; }
 .sr-dot {
   display: inline-block;
   width: 19px;
   height: 19px;
   border-radius: 50%;
-  vertical-align: middle;
+  flex: 0 0 auto;
   margin-right: 8px;
   border: 2px solid #FFFFFF;
 }
 .sr-dot-red { background: #C62828; box-shadow: 0 0 0 1px #C62828; }
 .sr-dot-green { background: #2F7A5E; box-shadow: 0 0 0 1px #2F7A5E; }
 .sr-dot-yellow { background: #E0A800; box-shadow: 0 0 0 1px #D4A017; }
-.sr-circle-label {
-  display: inline-block;
-  vertical-align: middle;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.1px;
-  text-transform: uppercase;
-  color: #3E4A45;
-}
 .sr-circle-score { text-align: right; font-size: 12px; font-weight: 800; color: #17413D; white-space: nowrap; }
-.sr-circle-advice-heading { font-size: 16px; margin-top: 10px; line-height: 1.3; }
+.sr-circle-advice-heading { font-size: 17px; margin: 0; line-height: 1.3; color: #17413D; }
 .sr-circle-ack {
   margin-top: 10px;
   padding: 8px 10px;

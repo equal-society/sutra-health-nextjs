@@ -28,9 +28,6 @@ export type ReportLabels = {
   positiveEmpty: string;
   nextStepsHeading: string;
   nextStepsAllHealthy: string;
-  circleRed: string;
-  circleGreen: string;
-  circleYellow: string;
   avoidHeading: string;
   consumeHeading: string;
   followHeading: string;
@@ -76,9 +73,6 @@ const EN: ReportLabels = {
   nextStepsHeading: "Next Steps",
   nextStepsAllHealthy:
     "You are doing good. Keep up your healthy routine and repeat this assessment after 30 days.",
-  circleRed: "Red circle",
-  circleGreen: "Green circle",
-  circleYellow: "Yellow circle",
   avoidHeading: "Avoid",
   consumeHeading: "Consume more of",
   followHeading: "Follow these healthy practices",
@@ -125,9 +119,6 @@ const HI: ReportLabels = {
   nextStepsHeading: "आगे के कदम",
   nextStepsAllHealthy:
     "आप अच्छा कर रहे हैं। अपनी स्वस्थ दिनचर्या जारी रखें और 30 दिन बाद यह मूल्यांकन दोबारा करें।",
-  circleRed: "लाल वृत्त",
-  circleGreen: "हरा वृत्त",
-  circleYellow: "पीला वृत्त",
   avoidHeading: "परहेज़ करें",
   consumeHeading: "अधिक सेवन करें",
   followHeading: "इन स्वस्थ आदतों का पालन करें",

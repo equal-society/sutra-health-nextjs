@@ -497,7 +497,6 @@ const CIRCLE_GROUPS: Array<{
   color: ReportCircleColor;
   start: number;
   end: number;
-  circleLabelKey: "circleRed" | "circleGreen" | "circleYellow";
   headingKey: "avoidHeading" | "consumeHeading" | "followHeading";
 }> = [
   {
@@ -505,7 +504,6 @@ const CIRCLE_GROUPS: Array<{
     color: "red",
     start: 0,
     end: 7,
-    circleLabelKey: "circleRed",
     headingKey: "avoidHeading",
   },
   {
@@ -513,7 +511,6 @@ const CIRCLE_GROUPS: Array<{
     color: "green",
     start: 7,
     end: 14,
-    circleLabelKey: "circleGreen",
     headingKey: "consumeHeading",
   },
   {
@@ -521,7 +518,6 @@ const CIRCLE_GROUPS: Array<{
     color: "yellow",
     start: 14,
     end: 21,
-    circleLabelKey: "circleYellow",
     headingKey: "followHeading",
   },
 ];
@@ -573,7 +569,6 @@ function buildCircleGroups(
     return {
       key: definition.key,
       color: definition.color,
-      circleLabel: labels[definition.circleLabelKey],
       adviceHeading: labels[definition.headingKey],
       score: healthyCount,
       maxScore: 7,

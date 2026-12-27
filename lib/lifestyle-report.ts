@@ -42,8 +42,6 @@ export type ReportSummary = {
 export type ReportCircleGroup = {
   key: "avoid" | "consume" | "follow";
   color: ReportCircleColor;
-  /** Localized circle name (for example "Red circle"). */
-  circleLabel: string;
   /** Localized advice heading (for example "Avoid"). */
   adviceHeading: string;
   score: number;

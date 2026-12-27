@@ -47,9 +47,8 @@ export function buildLifestyleReportText(report: LifestyleReport): string {
 
   for (const group of circleGroups) {
     lines.push("");
-    lines.push(`*${CIRCLE_EMOJI[group.color]} ${group.circleLabel.toUpperCase()}*`);
+    lines.push(`*${CIRCLE_EMOJI[group.color]} ${group.adviceHeading}:*`);
     lines.push(`${labels.groupScoreLabel}: ${group.score}/${group.maxScore}`);
-    lines.push(`*${group.adviceHeading}:*`);
     if (group.items.length > 0) {
       group.items.forEach((item, itemIndex) => {
         lines.push(`${itemIndex + 1}. ${item.title}`);

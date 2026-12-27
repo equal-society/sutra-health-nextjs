@@ -95,11 +95,13 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
       const ackClass =
         group.healthyCount > 0 ? "sr-circle-ack sr-circle-ack-good" : "sr-circle-ack";
       return `<div class="sr-block sr-circle-group sr-group-${tone}" data-pdf-block="true">
-  <table class="sr-circle-head"><tr>
-    <td><span class="sr-dot sr-dot-${tone}" role="img" aria-label="${escapeHtml(group.circleLabel)}"></span><span class="sr-circle-label">${escapeHtml(group.circleLabel)}</span></td>
-    <td class="sr-circle-score">${escapeHtml(labels.groupScoreLabel)}: ${group.score}/${group.maxScore}</td>
-  </tr></table>
-  <h3 class="sr-circle-advice-heading">${escapeHtml(group.adviceHeading)}</h3>
+  <div class="sr-circle-head">
+    <div class="sr-circle-title">
+      <span class="sr-dot sr-dot-${tone}" aria-hidden="true"></span>
+      <h3 class="sr-circle-advice-heading">${escapeHtml(group.adviceHeading)}</h3>
+    </div>
+    <div class="sr-circle-score">${escapeHtml(labels.groupScoreLabel)}: ${group.score}/${group.maxScore}</div>
+  </div>
   ${itemsHtml}
   <div class="${ackClass}">${escapeHtml(group.acknowledgement)}</div>
 </div>`;
