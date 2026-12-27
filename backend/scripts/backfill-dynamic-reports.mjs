@@ -32,16 +32,13 @@ const failures = [];
 
 for (const row of rows) {
   const existing = row.report_text || "";
-  // Reports written before the colored-dot-only format still spell out
-  // "RED CIRCLE / GREEN CIRCLE / YELLOW CIRCLE" (or Hindi equivalents);
-  // rebuild those too even when the title is already current.
-  const hasWrittenCircleNames =
-    /RED CIRCLE|GREEN CIRCLE|YELLOW CIRCLE|\u0932\u093e\u0932 \u0935\u0943\u0924\u094d\u0924|\u0939\u0930\u093e \u0935\u0943\u0924\u094d\u0924|\u092a\u0940\u0932\u093e \u0935\u0943\u0924\u094d\u0924/.test(
-      existing,
-    );
-  const alreadyCurrent =
-    !hasWrittenCircleNames &&
-    (existing.startsWith(CURRENT_TITLE_EN) || existing.startsWith(CURRENT_TITLE_HI));
+  // Older formats (plain A-G sections, written sphere/circle wording or the
+  // dot-only format) are rebuilt into the current colored-circle format, even
+  // when the title is unchanged.
+  const currentTitle =
+    existing.startsWith(CURRENT_TITLE_EN) || existing.startsWith(CURRENT_TITLE_HI);
+  const hasCircleFormat = /🔴 (?:Avoid items|परहेज़)/.test(existing);
+  const alreadyCurrent = currentTitle && hasCircleFormat;
   if (alreadyCurrent) continue;
 
   const answers = storedPointsToAnswers(

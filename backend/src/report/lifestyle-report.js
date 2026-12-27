@@ -60,12 +60,27 @@ export function getLifestyleCategory(score) {
 export function getScorePercentage(score) {
     return Math.round((Math.max(0, Math.min(MAX_LIFESTYLE_SCORE, score)) / MAX_LIFESTYLE_SCORE) * 100);
 }
+/** Score band for a 7-point sphere group: POOR 0-3, AVERAGE 4-5, GOOD 6-7. */
+export function getGroupCategory(score) {
+    if (score <= 3)
+        return "POOR";
+    if (score <= 5)
+        return "AVERAGE";
+    return "GOOD";
+}
 export function getCategoryLabel(category, labels) {
     if (category === "POOR")
         return labels.categoryPoor;
     if (category === "AVERAGE")
         return labels.categoryAverage;
     return labels.categoryGood;
+}
+export function getBandLabel(category, labels) {
+    if (category === "POOR")
+        return labels.bandPoor;
+    if (category === "AVERAGE")
+        return labels.bandAverage;
+    return labels.bandGood;
 }
 /** Raw Yes/No answer for a question, derived from the stored point value (1 = healthy). */
 export function storedPointToAnswer(index, point) {

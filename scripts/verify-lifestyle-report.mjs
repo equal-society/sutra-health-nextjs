@@ -4,12 +4,12 @@
  * Run: node scripts/sync-backend-report.mjs && node scripts/verify-lifestyle-report.mjs
  * (or `npm run verify-report`, which does both).
  *
- * Checks three response profiles (mostly healthy, mixed, mostly unhealthy),
- * all-healthy and all-unhealthy edge cases, the sample 10/21 POOR score,
- * missing-answer safety, English and Hindi output, the red / green / yellow
- * 7-point circle groups, stored-answer round-trips and WhatsApp chunking.
- * Unhealthy answers must receive short basic advice only; healthy answers must
- * only get a "You are doing good" acknowledgement.
+ * Checks the exact sample report format, three response profiles (mostly
+ * healthy, mixed, mostly unhealthy), all-healthy and all-unhealthy edge cases,
+ * the sample 10/21 POOR score, missing-answer safety, English and Hindi output,
+ * the red / green / yellow sphere groups with score bands, the reduced link
+ * list, stored-answer round-trips and WhatsApp chunking. The report must not
+ * contain any extra sections, advice sentences, acknowledgements or footers.
  */
 import assert from "node:assert/strict";
 import { buildLifestyleReport } from "../backend/src/report/report-builder.js";
@@ -17,6 +17,7 @@ import { buildLifestyleReportText } from "../backend/src/report/report-text.js";
 import {
   answersToStoredPoints,
   calculateLifestyleScore,
+  getGroupCategory,
   getLifestyleCategory,
   normalizeLifestyleAnswers,
   parseYesNoAnswers,
@@ -63,6 +64,9 @@ const GROUP_RANGES = [
   },
 ];
 
+const BAND_LABELS = { POOR: "Poor", AVERAGE: "Average", GOOD: "Good" };
+const CIRCLE_SYMBOLS = { red: "🔴", green: "🟢", yellow: "🟡" };
+
 /** All 21 healthy answers: 0 (No) for habits to avoid, 1 (Yes) for habits to adopt. */
 function healthyAnswers() {
   return Array.from({ length: 21 }, (_, index) => (index < 7 ? 0 : 1));
@@ -75,17 +79,33 @@ function answersWithUnhealthy(unhealthyIndices) {
   );
 }
 
-function normalizeKey(value) {
-  return value
-    .toLowerCase()
-    .replace(/[\s\u00a0]+/g, " ")
-    .replace(/[.।!]+$/u, "")
-    .trim();
+function assertNoExtraReportFields(report, profileName) {
+  for (const field of [
+    "subtitle",
+    "summary",
+    "advice",
+    "adviceIntro",
+    "positiveMessage",
+    "nextStepsMessage",
+  ]) {
+    assert.equal(field in report, false, `${profileName}: report must not include extra field ${field}`);
+  }
+  for (const group of report.circleGroups) {
+    assert.equal("acknowledgement" in group, false, `${profileName}: no acknowledgement field`);
+    for (const item of group.items) {
+      assert.equal("advice" in item, false, `${profileName}: no advice text field on items`);
+      assert.deepEqual(
+        Object.keys(item).sort(),
+        ["index", "title"],
+        `${profileName}: item only stores index and title`,
+      );
+    }
+  }
 }
 
 function assertCircleGroups(report, unhealthyIndices, profileName) {
   const unhealthySet = new Set(unhealthyIndices);
-  assert.equal(report.circleGroups.length, 3, `${profileName}: three circle groups`);
+  assert.equal(report.circleGroups.length, 3, `${profileName}: three sphere groups`);
   report.circleGroups.forEach((group, groupIndex) => {
     const range = GROUP_RANGES[groupIndex];
     const groupIndices = Array.from(
@@ -94,13 +114,20 @@ function assertCircleGroups(report, unhealthyIndices, profileName) {
     );
     const expectedUnhealthy = groupIndices.filter((index) => unhealthySet.has(index));
     const expectedHealthy = groupIndices.length - expectedUnhealthy.length;
+    const expectedBand = getGroupCategory(expectedHealthy);
 
     assert.equal(group.key, range.key, `${profileName}: group key ${range.key}`);
     assert.equal(group.color, range.color, `${profileName}: group color ${range.color}`);
+    assert.equal("sphereLabel" in group, false, `${profileName}: no written sphere color name`);
     assert.equal(group.adviceHeading, range.heading, `${profileName}: group heading`);
-    assert.equal("circleLabel" in group, false, `${profileName}: no written circle color name`);
     assert.equal(group.maxScore, 7, `${profileName}: group max score`);
     assert.equal(group.score, expectedHealthy, `${profileName}: group score ${range.key}`);
+    assert.equal(group.band, expectedBand, `${profileName}: group band ${range.key}`);
+    assert.equal(
+      group.bandLabel,
+      BAND_LABELS[expectedBand],
+      `${profileName}: group band label ${range.key}`,
+    );
     assert.equal(group.healthyCount, expectedHealthy, `${profileName}: healthy count ${range.key}`);
     assert.equal(
       group.unhealthyCount,
@@ -110,37 +137,14 @@ function assertCircleGroups(report, unhealthyIndices, profileName) {
     assert.deepEqual(
       group.items.map((item) => item.index),
       expectedUnhealthy,
-      `${profileName}: advice items exactly match unhealthy answers in ${range.key}`,
+      `${profileName}: items exactly match unhealthy answers in ${range.key}`,
     );
     assert.equal(group.items.length, expectedUnhealthy.length);
-
-    if (expectedHealthy > 0) {
-      assert.ok(
-        group.acknowledgement.includes("You are doing good"),
-        `${profileName}: ${range.key} healthy answers get doing-good acknowledgement`,
-      );
-      assert.ok(
-        group.acknowledgement.includes(String(expectedHealthy)),
-        `${profileName}: ${range.key} acknowledgement includes healthy count`,
-      );
-    } else {
-      assert.equal(
-        group.acknowledgement,
-        report.labels.groupNoHealthy,
-        `${profileName}: ${range.key} no false doing-good claim when no healthy answers`,
-      );
-      assert.ok(!/You are doing good/.test(group.acknowledgement));
-    }
   });
   assert.equal(
     report.circleGroups.reduce((total, group) => total + group.score, 0),
     report.overall.score,
     `${profileName}: group scores add up to overall score`,
-  );
-  assert.deepEqual(
-    report.circleGroups.flatMap((group) => group.items),
-    report.advice,
-    `${profileName}: grouped advice is the same as full advice list`,
   );
 }
 
@@ -153,18 +157,28 @@ assert.equal(getLifestyleCategory(15), "AVERAGE");
 assert.equal(getLifestyleCategory(16), "GOOD");
 assert.equal(getLifestyleCategory(21), "GOOD");
 
+// Sphere group bands out of 7: 3 is Poor, 4 is Average, 7 is Good.
+assert.equal(getGroupCategory(0), "POOR");
+assert.equal(getGroupCategory(3), "POOR");
+assert.equal(getGroupCategory(4), "AVERAGE");
+assert.equal(getGroupCategory(5), "AVERAGE");
+assert.equal(getGroupCategory(6), "GOOD");
+assert.equal(getGroupCategory(7), "GOOD");
+
 const profiles = [
   {
     name: "mostly healthy",
     unhealthyIndices: [0, 20],
     expectedScore: 19,
     expectedCategory: "GOOD",
+    expectedCircle: "🟢",
   },
   {
     name: "mixed",
     unhealthyIndices: [0, 1, 4, 8, 11, 14, 17, 18],
     expectedScore: 13,
     expectedCategory: "AVERAGE",
+    expectedCircle: "🟡",
   },
   {
     name: "mostly unhealthy",
@@ -173,6 +187,7 @@ const profiles = [
     ],
     expectedScore: 3,
     expectedCategory: "POOR",
+    expectedCircle: "🔴",
   },
 ];
 
@@ -191,10 +206,19 @@ for (const profile of profiles) {
     .map((_, index) => index)
     .filter((index) => !unhealthySet.has(index));
 
-  // Score + counts + summary.
   assert.equal(report.title, "PERSONALIZED HEALTH & LIFESTYLE ASSESSMENT REPORT");
   assert.equal(report.overall.score, profile.expectedScore, `${profile.name}: score`);
   assert.equal(report.overall.category, profile.expectedCategory, `${profile.name}: band`);
+  assert.equal(
+    "sphereLabel" in report.overall,
+    false,
+    `${profile.name}: no written sphere name on overall score`,
+  );
+  assert.equal(
+    CIRCLE_SYMBOLS[report.overall.status],
+    profile.expectedCircle,
+    `${profile.name}: overall colored circle`,
+  );
   assert.equal(report.overall.healthyCount, healthyIndices.length, `${profile.name}: healthy count`);
   assert.equal(
     report.overall.improvementCount,
@@ -204,22 +228,13 @@ for (const profile of profiles) {
   assert.equal(report.overall.healthyCount + report.overall.improvementCount, 21);
   assert.equal(report.overall.maxScore, 21);
   assert.equal(report.overall.percentage, Math.round((profile.expectedScore / 21) * 100));
-  assert.ok(report.summary.statusText.length > 0);
-  assert.ok(report.summary.improvementSummary.length > 0);
-  assert.ok(report.adviceIntro.length > 0);
-  assert.ok(report.adviceIntro.includes(patient.name), `${profile.name}: intro is personalised`);
-  assert.ok(
-    report.adviceIntro.includes(String(profile.unhealthyIndices.length)),
-    `${profile.name}: intro includes unhealthy count`,
-  );
-  assert.ok(report.nextStepsMessage.length > 0);
-
-  // Red / green / yellow circles with 7-point group scores and dynamic items.
+  assertNoExtraReportFields(report, profile.name);
   assertCircleGroups(report, profile.unhealthyIndices, profile.name);
 
   // Recorded health assessment (vitals, BMI and medical history) is included.
   assert.ok(reportText.includes("*B. Vitals*"));
   const healthByKey = new Map(report.health.items.map((item) => [item.key, item]));
+  assert.equal(healthByKey.get("bloodPressure")?.label, "Blood Pressure");
   assert.equal(healthByKey.get("bloodPressure")?.value, "118/76 mmHg");
   assert.equal(healthByKey.get("bloodPressure")?.category, "Normal");
   assert.equal(healthByKey.get("heartRate")?.value, "72 BPM");
@@ -238,130 +253,144 @@ for (const profile of profiles) {
     `${profile.name}: BP, weight, height and BMI come first in Vitals`,
   );
   for (const item of report.health.items) {
-    assert.ok(reportText.includes(item.value), `${profile.name}: health value in text`);
-    if (item.category) {
-      assert.ok(reportText.includes(item.category), `${profile.name}: health category in text`);
-    }
+    const expectedLine = `- ${item.label}: ${item.value}${item.category ? ` (${item.category})` : ""}`;
+    assert.ok(reportText.includes(expectedLine), `${profile.name}: health line in text (${item.key})`);
   }
 
-  // Follow-up yoga link and Appointment & Contact Details.
-  assert.ok(reportText.includes("*Follow-up*"));
-  assert.ok(reportText.includes("*Appointment & Contact Details*"));
-  assert.ok(reportText.includes("*Important Note & Disclaimer*"));
-  const resourceUrls = [
-    "https://www.lifequality.org.in/services/therapeutic-yoga/yoga-asana-protocol",
-    "https://www.youtube.com/@sutra-health",
-    "https://www.instagram.com/sutrahealth/",
-    "https://appointment-app-taupe-six.vercel.app/",
-    "https://www.lifequality.org.in",
-    "https://forms.gle/kGXPdY6MzAgx367d9",
+  // Follow-up yoga link and Appointment & Contact Details only.
+  const expectedResources = [
+    {
+      key: "yogaSequence",
+      label: "Yoga Sequence",
+      value: "https://www.lifequality.org.in/services/therapeutic-yoga/yoga-asana-protocol",
+    },
+    {
+      key: "appointments",
+      label: "Get personalized advice, book Appointment at",
+      value: "https://appointment-app-taupe-six.vercel.app/",
+    },
+    { key: "contact", label: "Contact", value: "9013103676" },
+    { key: "website", label: "Website", value: "https://www.lifequality.org.in" },
   ];
-  for (const url of resourceUrls) {
-    const item = report.resources.items.find((resource) => resource.value === url);
-    assert.ok(item, `${profile.name}: resource link missing ${url}`);
-    assert.equal(item.href, url, `${profile.name}: resource href ${url}`);
+  assert.equal(report.resources.items.length, 4, `${profile.name}: four links only`);
+  assert.equal(report.resources.heading, "Appointment & Contact Details");
+  report.resources.items.forEach((item, index) => {
+    const expected = expectedResources[index];
+    assert.equal(item.key, expected.key);
+    assert.equal(item.label, expected.label);
+    assert.equal(item.value, expected.value);
+    assert.equal(item.href, expected.key === "contact" ? "tel:+919013103676" : expected.value);
+  });
+  assert.ok(reportText.includes("*Follow-up Yoga Sequence*"));
+  assert.ok(reportText.includes(expectedResources[0].value));
+  assert.ok(reportText.includes("*Appointment & Contact Details*"));
+  for (const item of expectedResources.slice(1)) {
+    assert.ok(reportText.includes(`- ${item.label}: ${item.value}`));
   }
-  const contact = report.resources.items.find((item) => item.key === "contact");
-  assert.equal(contact?.value, "9013103676");
-  assert.equal(contact?.href, "tel:+919013103676");
-  for (const item of report.resources.items) {
-    assert.ok(
-      reportText.includes(`${item.label}: ${item.value}`),
-      `${profile.name}: resource in text (${item.key})`,
-    );
-  }
-  const yogaIndex = reportText.indexOf("*Follow-up*");
-  const yogaUrlIndex = reportText.indexOf(resourceUrls[0]);
-  const contactHeadingIndex = reportText.indexOf("*Appointment & Contact Details*");
-  assert.ok(
-    yogaIndex < yogaUrlIndex && yogaUrlIndex < contactHeadingIndex,
-    `${profile.name}: yoga sequence is under Follow-up and before contact details`,
-  );
-
-  // Basic advice exists only for unhealthy answers, in assessment order.
-  assert.deepEqual(
-    report.advice.map((item) => item.index),
-    [...profile.unhealthyIndices].sort((a, b) => a - b),
-    `${profile.name}: advice exactly matches unhealthy answers`,
-  );
-  for (const item of report.advice) {
-    const guidance = QUESTION_GUIDANCE[item.index];
-    assert.ok(unhealthySet.has(item.index), `${profile.name}: healthy answer must not get advice`);
-    assert.ok(item.title.trim().length > 0);
-    assert.ok(
-      item.advice.includes(guidance.improve.quickAction.en),
-      `${profile.name}: item ${item.index} must include the basic action`,
-    );
-    assert.ok(
-      !item.advice.includes(guidance.improve.advice.en),
-      `${profile.name}: item ${item.index} must not use long detailed advice`,
-    );
-    assert.ok(item.advice.length <= 400, `${profile.name}: basic advice should stay short`);
-  }
-  const allAdvice = report.advice.map((item) => normalizeKey(item.advice));
-  assert.equal(new Set(allAdvice).size, allAdvice.length, `${profile.name}: no duplicate advice`);
-
-  // Healthy answers get only a "You are doing good" acknowledgement.
-  if (healthyIndices.length > 0) {
-    assert.match(report.positiveMessage, /You are doing good/, `${profile.name}: positive acknowledgement`);
-    assert.ok(
-      report.positiveMessage.includes(String(healthyIndices.length)),
-      `${profile.name}: healthy count acknowledged`,
-    );
-  } else {
-    assert.equal(report.positiveMessage, report.labels.positiveEmpty);
-  }
-  for (const group of report.circleGroups) {
-    assert.ok(reportText.includes(group.acknowledgement), `${profile.name}: group acknowledgement in text`);
+  for (const removed of [
+    "youtube.com",
+    "instagram.com",
+    "forms.gle",
+    "YouTube",
+    "Instagram",
+    "Consent for Publication",
+  ]) {
+    assert.equal(reportText.includes(removed), false, `${profile.name}: removed extra link ${removed}`);
   }
 
-  // Every advice item, circle heading, score and follow-up appears in the
-  // plain-text WhatsApp report so website data and WhatsApp text stay in parity.
+  // Plain.text format matches the sample report formatting.
   assert.ok(reportText.includes("*PERSONALIZED HEALTH & LIFESTYLE ASSESSMENT REPORT*"));
   assert.ok(reportText.includes("*A. Patient Information*"));
-  assert.ok(reportText.includes(`Patient ID: ${patient.patientCode}`));
+  assert.ok(reportText.includes(`- Patient Name: ${patient.name}`));
+  assert.ok(reportText.includes(`- Age: ${patient.age}`));
+  assert.ok(reportText.includes(`- Gender: ${patient.gender}`));
+  assert.ok(reportText.includes("- Patient ID: HLT-123456"));
   assert.ok(
     reportText.includes(
-      `Overall Score: ${report.overall.score}/21 (${report.overall.percentage}%) — ${report.overall.categoryLabel}`,
+      `- Overall Score: ${report.overall.score} out of 21 (${report.overall.percentage}%) — ${report.overall.categoryLabel} (${CIRCLE_SYMBOLS[report.overall.status]})`,
     ),
   );
   assert.ok(reportText.includes("*C. Lifestyle Assessment Summary*"));
-  const circleEmoji = { red: "🔴", green: "🟢", yellow: "🟡" };
+  assert.ok(reportText.includes("*🔴 Avoid items*"));
+  assert.ok(reportText.includes("- Advice: Avoid"));
   for (const group of report.circleGroups) {
-    assert.ok(
-      reportText.includes(`*${circleEmoji[group.color]} ${group.adviceHeading}:*`),
-      `${profile.name}: colored circle and advice heading in text (${group.key})`,
-    );
-    assert.ok(
-      reportText.includes(`Score: ${group.score}/${group.maxScore}`),
-      `${profile.name}: circle score in text (${group.key})`,
-    );
+    if (group.key === "avoid") {
+      assert.ok(
+        reportText.includes(
+          `- Score: ${group.score}/${group.maxScore} (${group.bandLabel})`,
+        ),
+      );
+      for (const item of group.items) {
+        assert.ok(reportText.includes(`  - ${item.title}`), `${profile.name}: red item nested`);
+      }
+    } else {
+      assert.ok(
+        reportText.includes(
+          `*${CIRCLE_SYMBOLS[group.color]} Score: ${group.score}/${group.maxScore} (${group.bandLabel})*`,
+        ),
+        `${profile.name}: ${group.key} heading in text`,
+      );
+      assert.ok(
+        reportText.includes(`Advice: ${group.adviceHeading}:`),
+        `${profile.name}: ${group.key} advice heading in text`,
+      );
+      for (const item of group.items) {
+        assert.ok(reportText.includes(`- ${item.title}`), `${profile.name}: item list in text`);
+      }
+    }
   }
-  assert.equal(
-    /red circle|green circle|yellow circle/i.test(reportText),
-    false,
-    `${profile.name}: reports must not spell out circle color names`,
-  );
-  for (const item of report.advice) {
-    assert.ok(reportText.includes(item.title), `${profile.name}: advice title in text`);
-    assert.ok(reportText.includes(item.advice), `${profile.name}: basic advice in text`);
-  }
-  assert.ok(reportText.includes(report.adviceIntro));
-  assert.ok(reportText.includes(report.summary.statusText));
   assert.ok(reportText.includes(report.disclaimer));
-  assert.equal(reportText.includes("*D. Basic Health Advice*"), false);
-  assert.equal(reportText.includes("*G. Useful Links & Contact*"), false);
+  assert.ok(reportText.includes("*Important Note & Disclaimer*"));
+  assert.equal(
+    /red sphere|green sphere|yellow sphere/i.test(reportText),
+    false,
+    `${profile.name}: report must not spell out sphere color names`,
+  );
+  for (const extra of [
+    "You are doing good",
+    "Generated by Sutra Health",
+    "21-Point Lifestyle Assessment",
+    "Prepared by Sutra Health",
+    "Assessment ID",
+    "Advice for",
+    "You already follow",
+    "Start with this small step",
+    "Basic step to try",
+    "Small improvement to try",
+    "Follow the basic advice",
+  ]) {
+    assert.equal(reportText.includes(extra), false, `${profile.name}: extra text not allowed: ${extra}`);
+  }
+  assert.equal(/^=+$/m.test(reportText), false, `${profile.name}: no separator lines`);
 
-  // Healthy items must not receive advice in the text.
+  // Items only exist for unhealthy answers, in assessment order, as titles only.
+  const allItems = report.circleGroups.flatMap((group) => group.items);
+  assert.deepEqual(
+    allItems.map((item) => item.index),
+    [...profile.unhealthyIndices].sort((a, b) => a - b),
+    `${profile.name}: items exactly match unhealthy answers`,
+  );
+  for (const item of allItems) {
+    assert.ok(unhealthySet.has(item.index), `${profile.name}: healthy answer must not get an item`);
+    assert.ok(item.title.trim().length > 0);
+    assert.ok(reportText.includes(item.title), `${profile.name}: item title in text`);
+  }
   for (const index of healthyIndices) {
     const guidance = QUESTION_GUIDANCE[index];
     assert.ok(
       !reportText.includes(guidance.improve.quickAction.en),
-      `${profile.name}: basic advice leaked for healthy Q${index}`,
+      `${profile.name}: advice copy leaked for healthy Q${index}`,
+    );
+  }
+  for (let index = 0; index < 21; index += 1) {
+    const guidance = QUESTION_GUIDANCE[index];
+    assert.ok(
+      !reportText.includes(guidance.improve.quickAction.en),
+      `${profile.name}: no advice sentences in text (Q${index})`,
     );
     assert.ok(
       !reportText.includes(guidance.improve.advice.en),
-      `${profile.name}: improvement advice leaked for healthy Q${index}`,
+      `${profile.name}: no long advice in text (Q${index})`,
     );
   }
 
@@ -372,10 +401,10 @@ for (const profile of profiles) {
     assert.equal(lineSet.has(question.en), false, `${profile.name}: question text leaked as its own line`);
     assert.equal(lineSet.has(question.hi), false, `${profile.name}: Hindi question leaked as its own line`);
   }
-  for (const item of report.advice) {
+  for (const item of allItems) {
     assert.ok(
       !LIFESTYLE_QUESTIONS.some((question) => question.en === item.title || question.hi === item.title),
-      `${profile.name}: advice title repeats question text`,
+      `${profile.name}: item title repeats question text`,
     );
   }
   assert.equal(/^\s*(?:Yes|No)\s*$/m.test(reportText), false, `${profile.name}: Yes/No label leaked`);
@@ -387,12 +416,6 @@ for (const profile of profiles) {
       `${profile.name}: response-restating assessment leaked for Q${index}`,
     );
   }
-
-  // Old complex sections (priority badges, action-step lists) are gone.
-  assert.equal("recommendations" in report, false);
-  assert.equal("nextSteps" in report, false);
-  assert.equal("positiveHabits" in report, false);
-  assert.ok(!/High priority|Moderate priority|Action steps/.test(reportText));
 
   // Stored DB round-trip used by the WhatsApp send route and admin viewer.
   const storedPoints = answersToStoredPoints(answers);
@@ -426,110 +449,140 @@ for (const profile of profiles) {
 
   builtReports.set(profile.name, { report, reportText });
   console.log(
-    `✓ ${profile.name}: score ${report.overall.score}/21 (${report.overall.category}), ` +
-      `groups ${report.circleGroups.map((group) => `${group.color}:${group.score}/7`).join(", ")}, ` +
-      `${report.advice.length} basic advice item(s), ${healthyIndices.length} healthy, ` +
-      `${reportText.length} chars`,
+    `✓ ${profile.name}: score ${report.overall.score}/21 (${report.overall.category} ${CIRCLE_SYMBOLS[report.overall.status]}), ` +
+      `groups ${report.circleGroups.map((group) => `${group.color}:${group.score}/7 ${group.bandLabel}`).join(", ")}, ` +
+      `${allItems.length} listed item(s), ${reportText.length} chars`,
   );
 }
 
 // Different response profiles must produce materially different reports.
 const texts = [...builtReports.values()].map((entry) => entry.reportText);
 assert.equal(new Set(texts).size, 3, "reports must differ across response profiles");
-const adviceSignatures = [...builtReports.values()].map((entry) =>
-  entry.report.advice.map((item) => `${item.index}:${item.advice}`).join("|"),
-);
-assert.equal(new Set(adviceSignatures).size, 3, "basic advice must differ across profiles");
 
-// The same unhealthy habit must receive different, answer-aware advice based
-// on the patient's overall profile and related unhealthy habits.
+// Exact sample profile: every line matches the requested report format.
 {
-  const reports = [...builtReports.values()].map((entry) => entry.report);
-  const q0Advice = reports.map((report) => report.advice.find((item) => item.index === 0)?.advice);
-  assert.ok(q0Advice.every(Boolean));
-  assert.equal(new Set(q0Advice).size, 3, "Q0 advice must differ across the three profiles");
-  assert.ok(q0Advice[0].startsWith("Small improvement to try:"));
-  assert.ok(q0Advice[1].startsWith("Basic step to try:"));
-  assert.ok(q0Advice[2].startsWith("Start with this small step:"));
-  const mostlyHealthy = builtReports.get("mostly healthy").report;
-  const mixed = builtReports.get("mixed").report;
-  const mostlyUnhealthy = builtReports.get("mostly unhealthy").report;
-  assert.ok(!mostlyHealthy.advice.find((item) => item.index === 0).advice.includes("Oils & fats"));
-  assert.ok(!mixed.advice.find((item) => item.index === 0).advice.includes("Oils & fats"));
-  assert.ok(
-    mostlyUnhealthy.advice.find((item) => item.index === 0).advice.includes("Oils & fats"),
-    "related unhealthy habits must be linked dynamically",
-  );
-}
-console.log("✓ reports and basic advice differ across all three profiles with answer-aware wording");
-
-// Sample score: 10/21 (48%) must classify as POOR and produce 10 points across groups.
-{
-  const unhealthyIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const samplePatient = {
+    name: "ANURAG KUMAR",
+    age: 20,
+    gender: "Male",
+    patientCode: "HLT-930319",
+    assessmentId: "sample-assessment-id",
+    assessmentDate: "2026-12-26T11:37:00.000Z",
+  };
+  const unhealthyIndices = [0, 2, 3, 5, 8, 10, 12, 14, 16, 18, 20];
   const report = buildLifestyleReport({
     answers: answersWithUnhealthy(unhealthyIndices),
     language: "en",
-    patient,
-    health,
+    patient: samplePatient,
+    health: { systolicBp: 120, diastolicBp: 52, weightKg: 45, heightCm: 125 },
   });
-  const text = buildLifestyleReportText(report);
   assert.equal(report.overall.score, 10);
   assert.equal(report.overall.percentage, 48);
   assert.equal(report.overall.category, "POOR");
-  assert.equal(report.overall.categoryLabel, "POOR");
+  assert.equal(report.overall.status, "red");
+  assert.deepEqual(report.circleGroups.map((group) => group.score), [3, 4, 3]);
   assert.deepEqual(
-    report.circleGroups.map((group) => group.score),
-    [0, 3, 7],
-    "sample circle scores are out of 7 and add up to 10",
+    report.circleGroups.map((group) => group.bandLabel),
+    ["Poor", "Average", "Poor"],
   );
-  assert.ok(text.includes("Overall Score: 10/21 (48%) — POOR"));
-  assert.ok(text.includes("Score: 0/7"));
-  assert.ok(text.includes("Score: 3/7"));
-  assert.ok(text.includes("Score: 7/7"));
-  console.log("✓ sample 10/21 (48%) score is POOR with 7-point circle groups adding to 10");
+  const expectedText = `*PERSONALIZED HEALTH & LIFESTYLE ASSESSMENT REPORT*
+
+*A. Patient Information*
+- Patient Name: ANURAG KUMAR
+- Age: 20
+- Gender: Male
+- Assessment Date: 26 Dec 2026, 05:07 pm
+- Patient ID: HLT-930319
+- Overall Score: 10 out of 21 (48%) — POOR (🔴)
+
+*B. Vitals*
+- Blood Pressure: 120/52 mmHg (Elevated)
+- Weight: 45 kg
+- Height: 125 cm
+- BMI: 28.80 (Overweight)
+
+*C. Lifestyle Assessment Summary*
+
+*🔴 Avoid items*
+- Score: 3/7 (Poor)
+- Advice: Avoid
+  - Deep-fried foods
+  - Sweets & confectionery
+  - Carbonated drinks
+  - Red meat
+
+*🟢 Score: 4/7 (Average)*
+Advice: Consume more of:
+- Fruits
+- Pulses & legumes
+- Oils & fats
+
+*🟡 Score: 3/7 (Poor)*
+Advice: Follow these healthy practices:
+- Physical activity & exercise
+- Healthy weight for your height
+- Stress management & sleep
+- Regular meal timings
+
+*Follow-up Yoga Sequence*
+https://www.lifequality.org.in/services/therapeutic-yoga/yoga-asana-protocol
+
+*Appointment & Contact Details*
+- Get personalized advice, book Appointment at: https://appointment-app-taupe-six.vercel.app/
+- Contact: 9013103676
+- Website: https://www.lifequality.org.in
+
+*Important Note & Disclaimer*
+This report is a lifestyle assessment prepared for education and self-reflection. It is not a medical diagnosis, and it does not replace advice from a qualified healthcare professional. If you have a health condition, are pregnant, take medicines, or have persistent symptoms, consult a qualified healthcare professional before changing your diet, exercise or lifestyle routine.`;
+  assert.equal(buildLifestyleReportText(report), expectedText, "sample report text matches format exactly");
+  console.log("✓ sample 10/21 (48%) report matches the requested format line for line");
 }
 
-// All-healthy profile: no advice, only "You are doing good".
+// All-healthy profile: 7/7 (Good) in every sphere, no listed items, no extra text.
 {
   const report = buildLifestyleReport({ answers: healthyAnswers(), language: "en", patient });
   const text = buildLifestyleReportText(report);
   assert.equal(report.overall.score, 21);
   assert.equal(report.overall.category, "GOOD");
-  assert.equal(report.advice.length, 0);
-  assert.equal(report.positiveMessage.startsWith("You are doing good"), true);
-  assert.equal(report.nextStepsMessage.startsWith("You are doing good"), true);
+  assert.equal(report.overall.status, "green");
   assert.deepEqual(report.circleGroups.map((group) => group.score), [7, 7, 7]);
+  assert.deepEqual(report.circleGroups.map((group) => group.bandLabel), ["Good", "Good", "Good"]);
+  assert.ok(text.includes("*🔴 Avoid items*"));
+  assert.ok(text.includes("- Score: 7/7 (Good)"));
+  assert.ok(text.includes("*🟢 Score: 7/7 (Good)*"));
+  assert.ok(text.includes("*🟡 Score: 7/7 (Good)*"));
+  assert.ok(text.includes("— GOOD (🟢)"));
   for (const group of report.circleGroups) {
     assert.equal(group.items.length, 0);
-    assert.ok(group.acknowledgement.startsWith("You are doing good"));
-    assert.ok(text.includes(group.acknowledgement));
-    assert.ok(text.includes(`Score: 7/7`));
   }
+  assert.ok(!/You are doing good/.test(text));
   for (let index = 0; index < 21; index += 1) {
     assert.ok(!text.includes(QUESTION_GUIDANCE[index].improve.advice.en));
     assert.ok(!text.includes(QUESTION_GUIDANCE[index].improve.quickAction.en));
   }
-  console.log("✓ all-healthy profile: 7/7 in every circle, no advice, only 'You are doing good'");
+  console.log("✓ all-healthy profile: 7/7 (Good) in every sphere, no items, no extra text");
 }
 
-// All-unhealthy profile: basic advice for all 21, no false "doing good" claim.
+// All-unhealthy profile: all 21 items listed, 0/7 (Poor) in every sphere.
 {
   const allUnhealthy = answersWithUnhealthy(Array.from({ length: 21 }, (_, index) => index));
   const report = buildLifestyleReport({ answers: allUnhealthy, language: "en", patient });
   const text = buildLifestyleReportText(report);
   assert.equal(report.overall.score, 0);
   assert.equal(report.overall.category, "POOR");
-  assert.equal(report.advice.length, 21);
-  assert.equal(report.positiveMessage, report.labels.positiveEmpty);
+  assert.equal(report.overall.status, "red");
   assert.deepEqual(report.circleGroups.map((group) => group.score), [0, 0, 0]);
+  assert.deepEqual(report.circleGroups.map((group) => group.bandLabel), ["Poor", "Poor", "Poor"]);
+  assert.ok(text.includes("— POOR (🔴)"));
+  assert.equal(report.circleGroups.reduce((total, group) => total + group.items.length, 0), 21);
   for (const group of report.circleGroups) {
     assert.equal(group.items.length, 7);
-    assert.equal(group.acknowledgement, report.labels.groupNoHealthy);
-    assert.ok(!/You are doing good/.test(group.acknowledgement));
+    for (const item of group.items) {
+      assert.ok(text.includes(item.title));
+    }
   }
   assert.ok(!/You are doing good/.test(text));
-  assert.equal("positiveHabits" in report, false);
-  console.log("✓ all-unhealthy profile: 21 basic advice items, 0/7 in every circle, no doing-good claim");
+  console.log("✓ all-unhealthy profile: 21 listed items, 0/7 (Poor) in every sphere");
 }
 
 // Missing / incomplete responses are skipped safely.
@@ -544,10 +597,10 @@ console.log("✓ reports and basic advice differ across all three profiles with 
   const report = buildLifestyleReport({ answers: partial, language: "en", patient });
   assert.equal(report.overall.improvementCount, 1);
   assert.equal(report.overall.healthyCount, 7);
-  assert.deepEqual(report.advice.map((item) => item.index), [0]);
+  assert.deepEqual(report.circleGroups.flatMap((group) => group.items.map((item) => item.index)), [0]);
   assert.deepEqual(report.circleGroups.map((group) => group.score), [4, 3, 0]);
   assert.deepEqual(report.circleGroups.map((group) => group.answeredCount), [5, 3, 0]);
-  assert.equal(report.circleGroups[2].acknowledgement, report.labels.groupNoResponses);
+  assert.deepEqual(report.circleGroups.map((group) => group.bandLabel), ["Average", "Poor", "Poor"]);
   assert.equal(report.circleGroups[2].items.length, 0);
   assert.doesNotThrow(() => buildLifestyleReport({ answers: [], language: "en", patient }));
   assert.doesNotThrow(() =>
@@ -577,7 +630,7 @@ console.log("✓ reports and basic advice differ across all three profiles with 
   console.log("✓ missing/incomplete responses and health data handled safely");
 }
 
-// Hindi output uses localized basic advice, circle groups and acknowledgement.
+// Hindi output uses localized section headings, sphere groups and band labels.
 {
   const answers = answersWithUnhealthy([0, 8, 17]);
   const report = buildLifestyleReport({
@@ -593,35 +646,40 @@ console.log("✓ reports and basic advice differ across all three profiles with 
     },
   });
   const text = buildLifestyleReportText(report);
-  assert.ok(text.includes("रोगी की जानकारी"));
+  assert.ok(text.includes("*व्यक्तिगत स्वास्थ्य और जीवनशैली मूल्यांकन रिपोर्ट*"));
+  assert.ok(text.includes("*A. रोगी की जानकारी*"));
+  assert.ok(text.includes("- कुल स्कोर: 21 में से 18 (86%) — GOOD (🟢)"));
   assert.ok(text.includes("*B. मुख्य स्वास्थ्य माप*"));
   assert.ok(text.includes("रक्तचाप"));
   assert.ok(text.includes("चरण 2 उच्च रक्तचाप"));
   assert.ok(text.includes("अधिक नाड़ी गति"));
   assert.ok(report.health.items.some((item) => item.category === "चरण 2 उच्च रक्तचाप"));
   assert.ok(text.includes("*C. जीवनशैली मूल्यांकन सारांश*"));
-  assert.ok(text.includes("*🔴 परहेज़ करें:*"));
-  assert.ok(text.includes("*🟢 अधिक सेवन करें:*"));
-  assert.ok(text.includes("*🟡 इन स्वस्थ आदतों का पालन करें:*"));
+  assert.ok(text.includes("*🔴 परहेज़ करने योग्य चीज़ें*"));
+  assert.ok(text.includes("- सलाह: परहेज़ करें"));
+  assert.ok(text.includes("*🟢 स्कोर: 6/7 (अच्छा)*"));
+  assert.ok(text.includes("सलाह: अधिक सेवन करें:"));
+  assert.ok(text.includes("*🟡 स्कोर: 6/7 (अच्छा)*"));
+  assert.ok(text.includes("सलाह: इन स्वस्थ आदतों का पालन करें:"));
   assert.equal(/लाल वृत्त|हरा वृत्त|पीला वृत्त/.test(text), false);
-  assert.ok(text.includes("स्कोर: 6/7"));
-  assert.equal(text.split("स्कोर: 6/7").length - 1, 3);
-  assert.ok(text.includes("*फॉलो-अप*"));
+  assert.equal(text.split("6/7 (अच्छा)").length - 1, 3);
+  assert.ok(text.includes("*फॉलो-अप योग अनुक्रम*"));
   assert.ok(text.includes("*अपॉइंटमेंट और संपर्क विवरण*"));
-  assert.ok(text.includes("संपर्क: 9013103676"));
-  assert.ok(text.includes("प्रकाशन हेतु सहमति: https://forms.gle/kGXPdY6MzAgx367d9"));
-  assert.equal(report.advice.length, 3);
-  for (const item of report.advice) {
-    assert.ok(item.advice.includes(QUESTION_GUIDANCE[item.index].improve.quickAction.hi));
-    assert.ok(text.includes(item.advice));
-    assert.ok(text.includes(item.title));
-  }
-  assert.match(report.positiveMessage, /आप अच्छा कर रहे हैं/);
+  assert.ok(text.includes("- संपर्क: 9013103676"));
+  assert.ok(text.includes("- वेबसाइट: https://www.lifequality.org.in"));
+  assert.ok(
+    text.includes(
+      "- व्यक्तिगत सलाह पाएँ, अपॉइंटमेंट बुक करें: https://appointment-app-taupe-six.vercel.app/",
+    ),
+  );
+  assert.equal(text.includes("forms.gle"), false);
+  assert.ok(report.circleGroups.every((group) => group.items.length === 1));
   for (const group of report.circleGroups) {
-    assert.ok(text.includes(group.acknowledgement));
-    if (group.healthyCount > 0) assert.match(group.acknowledgement, /आप अच्छा कर रहे हैं/);
+    assert.ok(text.includes(group.items[0].title));
   }
-  console.log("✓ Hindi report uses localized circle groups, basic advice and acknowledgement");
+  assert.ok(!text.includes("आप अच्छा कर रहे हैं"));
+  assert.ok(!text.includes("आप पहले से ही"));
+  console.log("✓ Hindi report uses localized sphere groups, band labels and links");
 }
 
 // Phone normalization and long-message splitting for WhatsApp delivery.

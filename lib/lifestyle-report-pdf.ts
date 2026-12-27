@@ -182,19 +182,6 @@ export async function downloadLifestyleReportPdf(
       options.onProgress?.(Math.round(((i + 1) / blocks.length) * 100));
     }
 
-    const totalPages = pdf.getNumberOfPages();
-    for (let p = 1; p <= totalPages; p += 1) {
-      pdf.setPage(p);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-      pdf.setTextColor(101, 115, 109);
-      const footerLeft = `Sutra Health  |  Assessment ID: ${report.patient.assessmentId}`;
-      pdf.text(footerLeft, MARGIN_X_MM, A4_HEIGHT_MM - 8);
-      pdf.text(`Page ${p} of ${totalPages}`, A4_WIDTH_MM - MARGIN_X_MM, A4_HEIGHT_MM - 8, {
-        align: "right",
-      });
-    }
-
     pdf.save(options.fileName || safeFileName(report));
   } finally {
     host.remove();

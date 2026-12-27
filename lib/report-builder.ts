@@ -8,7 +8,9 @@ import {
   MAX_LIFESTYLE_SCORE,
   calculateLifestyleScore,
   formatAssessmentDate,
+  getBandLabel,
   getCategoryLabel,
+  getGroupCategory,
   getLifestyleCategory,
   getScorePercentage,
   isHealthyAnswer,
@@ -26,14 +28,9 @@ import {
   type ReportOverall,
   type ReportResource,
   type ReportResources,
-  type ReportSummary,
   type ScaleStatus,
   type YesNo,
 } from "./lifestyle-report";
-
-function tr(language: ReportLanguage, en: string, hi: string): string {
-  return language === "hi" ? hi : en;
-}
 
 function localizeGender(gender: string | null | undefined, language: ReportLanguage): string | null {
   if (!gender) return null;
@@ -47,32 +44,10 @@ function localizeGender(gender: string | null | undefined, language: ReportLangu
   return map[gender] ?? gender;
 }
 
-function normalizeKey(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[\s\u00a0]+/g, " ")
-    .replace(/[.।!]+$/u, "")
-    .trim();
-}
-
 /** Display titles that should not repeat the full assessment question text verbatim. */
 const TITLE_OVERRIDES: Record<number, { en: string; hi: string }> = {
   6: { en: "Alcohol intake", hi: "शराब का सेवन" },
   16: { en: "Healthy weight for your height", hi: "लंबाई के अनुसार स्वस्थ वजन" },
-};
-
-/** Related habits whose advice is linked when both answers are unhealthy. */
-const RELATED_UNHEALTHY: Record<number, number[]> = {
-  0: [12],
-  12: [0],
-  2: [13],
-  13: [2],
-  6: [19],
-  19: [6],
-  14: [16],
-  16: [14],
-  18: [20],
-  20: [18],
 };
 
 function displayTitle(index: number, language: ReportLanguage): string {
@@ -81,41 +56,9 @@ function displayTitle(index: number, language: ReportLanguage): string {
   return loc(TITLE_OVERRIDES[index] ?? guidance.shortTitle, language).trim();
 }
 
-/** Dynamic lead-in based on the patient's overall score band. */
-function adviceLeadIn(category: LifestyleCategory, language: ReportLanguage): string {
-  if (language === "hi") {
-    if (category === "POOR") return "इस छोटे कदम से शुरुआत करें: ";
-    if (category === "AVERAGE") return "आज़माने योग्य बुनियादी कदम: ";
-    return "सुधार के लिए छोटा कदम: ";
-  }
-  if (category === "POOR") return "Start with this small step: ";
-  if (category === "AVERAGE") return "Basic step to try: ";
-  return "Small improvement to try: ";
-}
-
-/** Dynamic note when another related unhealthy habit is also present. */
-function relatedAdviceNote(
-  index: number,
-  unhealthySet: Set<number>,
-  language: ReportLanguage,
-): string {
-  const related = (RELATED_UNHEALTHY[index] ?? []).filter((relatedIndex) =>
-    unhealthySet.has(relatedIndex),
-  );
-  if (related.length === 0) return "";
-  const relatedTitles = related
-    .map((relatedIndex) => displayTitle(relatedIndex, language))
-    .filter(Boolean);
-  if (relatedTitles.length === 0) return "";
-  if (language === "hi") {
-    return ` आपने ${relatedTitles.join(" और ")} की भी जानकारी दी है; इन्हें साथ सुधारने से मदद मिलेगी।`;
-  }
-  return ` You also reported ${relatedTitles.join(" and ")}; improving these together will help.`;
-}
-
 const HEALTH_TEXT = {
   en: {
-    bloodPressure: "Blood pressure",
+    bloodPressure: "Blood Pressure",
     heartRate: "Heart rate",
     weight: "Weight",
     height: "Height",
@@ -163,31 +106,22 @@ const HEALTH_TEXT = {
 const RESOURCE_URLS = {
   yogaSequence:
     "https://www.lifequality.org.in/services/therapeutic-yoga/yoga-asana-protocol",
-  youtube: "https://www.youtube.com/@sutra-health",
-  instagram: "https://www.instagram.com/sutrahealth/",
   appointments: "https://appointment-app-taupe-six.vercel.app/",
   website: "https://www.lifequality.org.in",
-  consent: "https://forms.gle/kGXPdY6MzAgx367d9",
 } as const;
 
 const RESOURCE_TEXT = {
   en: {
     yogaSequence: "Yoga Sequence",
-    youtube: "YouTube Channel",
-    instagram: "Instagram",
-    appointments: "Appointments",
+    appointments: "Get personalized advice, book Appointment at",
     contact: "Contact",
     website: "Website",
-    consent: "Consent for Publication",
   },
   hi: {
     yogaSequence: "योग अनुक्रम",
-    youtube: "यूट्यूब चैनल",
-    instagram: "इंस्टाग्राम",
-    appointments: "अपॉइंटमेंट",
+    appointments: "व्यक्तिगत सलाह पाएँ, अपॉइंटमेंट बुक करें",
     contact: "संपर्क",
     website: "वेबसाइट",
-    consent: "प्रकाशन हेतु सहमति",
   },
 } as const;
 
@@ -200,18 +134,6 @@ function buildResources(language: ReportLanguage): ReportResources {
       label: copy.yogaSequence,
       value: RESOURCE_URLS.yogaSequence,
       href: RESOURCE_URLS.yogaSequence,
-    },
-    {
-      key: "youtube",
-      label: copy.youtube,
-      value: RESOURCE_URLS.youtube,
-      href: RESOURCE_URLS.youtube,
-    },
-    {
-      key: "instagram",
-      label: copy.instagram,
-      value: RESOURCE_URLS.instagram,
-      href: RESOURCE_URLS.instagram,
     },
     {
       key: "appointments",
@@ -230,12 +152,6 @@ function buildResources(language: ReportLanguage): ReportResources {
       label: copy.website,
       value: RESOURCE_URLS.website,
       href: RESOURCE_URLS.website,
-    },
-    {
-      key: "consent",
-      label: copy.consent,
-      value: RESOURCE_URLS.consent,
-      href: RESOURCE_URLS.consent,
     },
   ];
   return { heading: REPORT_LABELS[language].resourcesHeading, items };
@@ -403,92 +319,38 @@ function buildOverall(
   score: number,
   healthyCount: number,
   improvementCount: number,
-  language: ReportLanguage,
   labels: ReportLabels,
 ): ReportOverall {
   const category: LifestyleCategory = getLifestyleCategory(score);
   const percentage = getScorePercentage(score);
-  const status = category === "POOR" ? "red" : category === "AVERAGE" ? "yellow" : "green";
-  const categoryLabel = getCategoryLabel(category, labels);
-
-  const explanation =
-    category === "POOR"
-      ? tr(
-          language,
-          "Your lifestyle score is low and several everyday habits need attention. Follow the basic advice below and change one or two small habits at a time.",
-          "आपका जीवनशैली स्कोर कम है और कई दैनिक आदतों पर ध्यान देने की ज़रूरत है। नीचे दी गई बुनियादी सलाह अपनाएँ और एक बार में एक-दो छोटी आदतें बदलें।",
-        )
-      : category === "AVERAGE"
-        ? tr(
-            language,
-            "You already follow some healthy habits and have clear areas to improve. Follow the basic advice below.",
-            "आप पहले से कुछ स्वस्थ आदतें अपना रहे हैं और सुधार के क्षेत्र स्पष्ट हैं। नीचे दी गई बुनियादी सलाह अपनाएँ।",
-          )
-        : tr(
-            language,
-            "You are doing good. You follow many healthy habits and your lifestyle score is in the good range.",
-            "आप अच्छा कर रहे हैं। आप कई स्वस्थ आदतें अपनाते हैं और आपका जीवनशैली स्कोर अच्छी श्रेणी में है।",
-          );
-
+  const status: ScaleStatus =
+    category === "POOR" ? "red" : category === "AVERAGE" ? "yellow" : "green";
   return {
     score,
     maxScore: MAX_LIFESTYLE_SCORE,
     percentage,
     category,
-    categoryLabel,
+    categoryLabel: getCategoryLabel(category, labels),
     status,
-    title: tr(
-      language,
-      `Your lifestyle score is ${score}/${MAX_LIFESTYLE_SCORE} (${percentage}%) — ${categoryLabel}`,
-      `आपका जीवनशैली स्कोर ${MAX_LIFESTYLE_SCORE} में से ${score} है (${percentage}%) — ${categoryLabel}`,
-    ),
-    explanation,
     healthyCount,
     improvementCount,
   };
 }
 
-/**
- * Builds short basic advice dynamically from the patient's full answer set:
- * only unhealthy answers get advice, and each advice line adapts to the score
- * band plus any related unhealthy habits found elsewhere in the assessment.
- */
-function buildAdvice(
-  answers: Array<number | null>,
+/** Builds Section C items dynamically: unhealthy answers only, in assessment order. */
+function buildAdviceItems(
+  answers: Array<YesNo | null>,
   language: ReportLanguage,
-  category: LifestyleCategory,
 ): ReportAdviceItem[] {
   const items: ReportAdviceItem[] = [];
-  const seenAdvice = new Set<string>();
-  const unhealthySet = new Set<number>();
   for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
     const answer = answers[index];
     if (answer === null || answer === undefined) continue;
-    if (!isHealthyAnswer(index, answer as 0 | 1)) unhealthySet.add(index);
-  }
-
-  for (let index = 0; index < MAX_LIFESTYLE_SCORE; index += 1) {
-    if (!unhealthySet.has(index)) continue;
-
-    const guidance = QUESTION_GUIDANCE[index];
-    if (!guidance) continue;
+    if (isHealthyAnswer(index, answer)) continue;
     const title = displayTitle(index, language);
-    const baseAction = loc(guidance.improve.quickAction, language).trim();
-    if (!title || !baseAction) continue;
-
-    const advice = [
-      `${adviceLeadIn(category, language)}${baseAction}`,
-      relatedAdviceNote(index, unhealthySet, language).trim(),
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    const adviceKey = normalizeKey(advice);
-    if (seenAdvice.has(adviceKey)) continue;
-    seenAdvice.add(adviceKey);
-    items.push({ index, title, advice });
+    if (!title) continue;
+    items.push({ index, title });
   }
-
   return items;
 }
 
@@ -523,15 +385,13 @@ const CIRCLE_GROUPS: Array<{
 ];
 
 /**
- * Splits the 21 questions into the three 7-point colored-circle groups used by
+ * Splits the 21 questions into the three 7-point colored-sphere groups used by
  * the sample assessment report: red = Avoid, green = Consume more of, yellow
- * = Follow these healthy practices. Advice is included only for unhealthy
- * answers in that group; healthy answers get a short acknowledgment.
+ * = Follow these healthy practices. Only unhealthy answers are listed.
  */
 function buildCircleGroups(
   answers: Array<YesNo | null>,
   advice: ReportAdviceItem[],
-  language: ReportLanguage,
   labels: ReportLabels,
 ): ReportCircleGroup[] {
   return CIRCLE_GROUPS.map((definition) => {
@@ -547,24 +407,10 @@ function buildCircleGroups(
       else unhealthyCount += 1;
     }
 
-    const groupSize = definition.end - definition.start;
     const items = advice.filter(
       (item) => item.index >= definition.start && item.index < definition.end,
     );
-
-    let acknowledgement: string;
-    if (answeredCount === 0) {
-      acknowledgement = labels.groupNoResponses;
-    } else if (healthyCount > 0) {
-      acknowledgement =
-        language === "hi"
-          ? `आप अच्छा कर रहे हैं। इस समूह की ${groupSize} में से ${healthyCount} आदतें पहले से स्वस्थ हैं।`
-          : `You are doing good. ${healthyCount} of ${groupSize} habits in this group ${
-              healthyCount === 1 ? "is" : "are"
-            } already healthy.`;
-    } else {
-      acknowledgement = labels.groupNoHealthy;
-    }
+    const band = getGroupCategory(healthyCount);
 
     return {
       key: definition.key,
@@ -572,11 +418,12 @@ function buildCircleGroups(
       adviceHeading: labels[definition.headingKey],
       score: healthyCount,
       maxScore: 7,
+      band,
+      bandLabel: getBandLabel(band, labels),
       answeredCount,
       healthyCount,
       unhealthyCount,
       items,
-      acknowledgement,
     };
   });
 }
@@ -596,53 +443,13 @@ export function buildLifestyleReport(input: BuildLifestyleReportInput): Lifestyl
   }
 
   const score = calculateLifestyleScore(normalized);
-  const overall = buildOverall(score, healthyCount, improvementCount, language, labels);
-  const advice = buildAdvice(normalized, language, overall.category);
-  const circleGroups = buildCircleGroups(normalized, advice, language, labels);
-
-  const improvementSummary =
-    improvementCount === 0
-      ? tr(
-          language,
-          "You are doing good — all assessed habits are healthy.",
-          "आप अच्छा कर रहे हैं — सभी आकलित आदतें स्वस्थ हैं।",
-        )
-      : language === "hi"
-        ? `${improvementCount} आदतों पर ध्यान देने की ज़रूरत है। नीचे दी गई बुनियादी सलाह अपनाएँ।`
-        : `${improvementCount} ${improvementCount === 1 ? "habit needs" : "habits need"} attention. Follow the basic advice below.`;
-
-  const summary: ReportSummary = {
-    statusText: overall.explanation,
-    improvementSummary,
-  };
-
-  const adviceIntro =
-    advice.length > 0
-      ? language === "hi"
-        ? `${patient.name}, इस मूल्यांकन में पाई गई ${improvementCount} अस्वस्थ ${improvementCount === 1 ? "आदत के" : "आदतों के"} लिए बुनियादी सलाह यह है।${improvementCount > 2 ? " एक बार में एक-दो कदमों से शुरुआत करें।" : ""}`
-        : `${patient.name}, here is basic advice for the ${improvementCount} unhealthy ${improvementCount === 1 ? "habit" : "habits"} found in this assessment.${improvementCount > 2 ? " Start with one or two steps at a time." : ""}`
-      : labels.adviceEmpty;
-
-  const positiveMessage =
-    healthyCount > 0
-      ? language === "hi"
-        ? `आप अच्छा कर रहे हैं। आप पहले से ही ${healthyCount} स्वस्थ ${healthyCount === 1 ? "आदत" : "आदतें"} अपना रहे हैं।`
-        : `You are doing good. You already follow ${healthyCount} healthy ${healthyCount === 1 ? "habit" : "habits"}.`
-      : labels.positiveEmpty;
-
-  const nextStepsMessage =
-    improvementCount > 0
-      ? tr(
-          language,
-          "Follow the basic advice above for 30 days, then repeat this assessment to review your progress.",
-          "ऊपर दी गई बुनियादी सलाह को 30 दिन तक अपनाएँ, फिर अपनी प्रगति देखने के लिए यह मूल्यांकन दोबारा करें।",
-        )
-      : labels.nextStepsAllHealthy;
+  const overall = buildOverall(score, healthyCount, improvementCount, labels);
+  const advice = buildAdviceItems(normalized, language);
+  const circleGroups = buildCircleGroups(normalized, advice, labels);
 
   return {
     language,
     title: labels.reportTitle,
-    subtitle: labels.reportSubtitle,
     labels,
     patient: {
       name: patient.name,
@@ -655,12 +462,7 @@ export function buildLifestyleReport(input: BuildLifestyleReportInput): Lifestyl
     },
     health: buildHealth(health, language),
     overall,
-    summary,
     circleGroups,
-    advice,
-    adviceIntro,
-    positiveMessage,
-    nextStepsMessage,
     disclaimer: labels.disclaimer,
     resources: buildResources(language),
   };

@@ -15,28 +15,19 @@ export type ReportCircleColor = "red" | "green" | "yellow";
 export type LifestyleQuestion = { en: string; hi: string };
 
 /**
- * Basic advice for a single unhealthy answer. Healthy answers never create an
- * advice item; they only get a short "You are doing good" acknowledgement.
- * Deliberately stores no original question, Yes/No answer or long explanation.
+ * Display item for a single unhealthy answer. Healthy answers never create an
+ * item. Deliberately stores no original question, Yes/No answer or long
+ * explanation.
  */
 export type ReportAdviceItem = {
   /** Zero-based assessment question index used internally for ordering. */
   index: number;
   /** Short display title for the habit. */
   title: string;
-  /** Short, basic advice for this unhealthy habit. */
-  advice: string;
-};
-
-export type ReportSummary = {
-  /** Short description of the current wellness status (score band summary). */
-  statusText: string;
-  /** Brief, dynamic summary of the unhealthy habits or healthy status. */
-  improvementSummary: string;
 };
 
 /**
- * One of the three colored-circle groups in Section C. Each group always
+ * One of the three colored-sphere groups in Section C. Each group always
  * contains seven questions, so its score is reported out of 7.
  */
 export type ReportCircleGroup = {
@@ -46,13 +37,15 @@ export type ReportCircleGroup = {
   adviceHeading: string;
   score: number;
   maxScore: 7;
+  /** Score band for this group out of 7 (POOR 0-3, AVERAGE 4-5, GOOD 6-7). */
+  band: LifestyleCategory;
+  /** Title-case band label (for example "Average"). */
+  bandLabel: string;
   answeredCount: number;
   healthyCount: number;
   unhealthyCount: number;
-  /** Short basic advice for unhealthy answers in this group only. */
+  /** Items for unhealthy answers in this group only. */
   items: ReportAdviceItem[];
-  /** Healthy-progress acknowledgement or a safe missing-answer message. */
-  acknowledgement: string;
 };
 
 export type HealthMeasurementsInput = {
@@ -111,8 +104,6 @@ export type ReportOverall = {
   category: LifestyleCategory;
   categoryLabel: string;
   status: ScaleStatus;
-  title: string;
-  explanation: string;
   healthyCount: number;
   improvementCount: number;
 };
@@ -120,17 +111,11 @@ export type ReportOverall = {
 export type LifestyleReport = {
   language: ReportLanguage;
   title: string;
-  subtitle: string;
   labels: ReportLabels;
   patient: ReportPatient;
   health: ReportHealth;
   overall: ReportOverall;
-  summary: ReportSummary;
   circleGroups: ReportCircleGroup[];
-  advice: ReportAdviceItem[];
-  adviceIntro: string;
-  positiveMessage: string;
-  nextStepsMessage: string;
   disclaimer: string;
   resources: ReportResources;
 };
@@ -211,10 +196,23 @@ export function getScorePercentage(score: number): number {
   return Math.round((Math.max(0, Math.min(MAX_LIFESTYLE_SCORE, score)) / MAX_LIFESTYLE_SCORE) * 100);
 }
 
+/** Score band for a 7-point sphere group: POOR 0-3, AVERAGE 4-5, GOOD 6-7. */
+export function getGroupCategory(score: number): LifestyleCategory {
+  if (score <= 3) return "POOR";
+  if (score <= 5) return "AVERAGE";
+  return "GOOD";
+}
+
 export function getCategoryLabel(category: LifestyleCategory, labels: ReportLabels): string {
   if (category === "POOR") return labels.categoryPoor;
   if (category === "AVERAGE") return labels.categoryAverage;
   return labels.categoryGood;
+}
+
+export function getBandLabel(category: LifestyleCategory, labels: ReportLabels): string {
+  if (category === "POOR") return labels.bandPoor;
+  if (category === "AVERAGE") return labels.bandAverage;
+  return labels.bandGood;
 }
 
 /** Raw Yes/No answer for a question, derived from the stored point value (1 = healthy). */
