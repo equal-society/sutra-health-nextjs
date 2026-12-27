@@ -10,6 +10,7 @@ export type { ReportLanguage, YesNo, ReportLabels } from "./report-content";
 
 export type LifestyleCategory = "POOR" | "AVERAGE" | "GOOD";
 export type ScaleStatus = "green" | "yellow" | "red";
+export type ReportCircleColor = "red" | "green" | "yellow";
 
 export type LifestyleQuestion = { en: string; hi: string };
 
@@ -32,6 +33,28 @@ export type ReportSummary = {
   statusText: string;
   /** Brief, dynamic summary of the unhealthy habits or healthy status. */
   improvementSummary: string;
+};
+
+/**
+ * One of the three colored-circle groups in Section C. Each group always
+ * contains seven questions, so its score is reported out of 7.
+ */
+export type ReportCircleGroup = {
+  key: "avoid" | "consume" | "follow";
+  color: ReportCircleColor;
+  /** Localized circle name (for example "Red circle"). */
+  circleLabel: string;
+  /** Localized advice heading (for example "Avoid"). */
+  adviceHeading: string;
+  score: number;
+  maxScore: 7;
+  answeredCount: number;
+  healthyCount: number;
+  unhealthyCount: number;
+  /** Short basic advice for unhealthy answers in this group only. */
+  items: ReportAdviceItem[];
+  /** Healthy-progress acknowledgement or a safe missing-answer message. */
+  acknowledgement: string;
 };
 
 export type HealthMeasurementsInput = {
@@ -105,6 +128,7 @@ export type LifestyleReport = {
   health: ReportHealth;
   overall: ReportOverall;
   summary: ReportSummary;
+  circleGroups: ReportCircleGroup[];
   advice: ReportAdviceItem[];
   adviceIntro: string;
   positiveMessage: string;
@@ -178,8 +202,10 @@ export function calculateLifestyleScore(answers: Array<YesNo | null | undefined>
 }
 
 export function getLifestyleCategory(score: number): LifestyleCategory {
-  if (score <= 7) return "POOR";
-  if (score <= 14) return "AVERAGE";
+  // Sample-aligned bands out of 21: POOR below 50% (0-10), AVERAGE 50-75%
+  // (11-15), and GOOD above 75% (16-21).
+  if (score <= 10) return "POOR";
+  if (score <= 15) return "AVERAGE";
   return "GOOD";
 }
 

@@ -1,4 +1,4 @@
-import type { LifestyleReport } from "./lifestyle-report";
+import type { LifestyleReport, ReportCircleColor } from "./lifestyle-report";
 import { REPORT_DOCUMENT_CSS } from "./lifestyle-report-document-css";
 
 export function escapeHtml(value: unknown): string {
@@ -10,18 +10,22 @@ export function escapeHtml(value: unknown): string {
     .replaceAll("'", "&#39;");
 }
 
-function renderAdviceItem(item: LifestyleReport["advice"][number]): string {
-  return `<div class="sr-block sr-card sr-card-improve-moderate" data-pdf-block="true">
-    <div class="sr-card-title">${escapeHtml(item.title)}</div>
-    <div class="sr-advice-box">
-      <p>${escapeHtml(item.advice)}</p>
-    </div>
-  </div>`;
+const CIRCLE_COLOR: Record<ReportCircleColor, string> = {
+  red: "red",
+  green: "green",
+  yellow: "yellow",
+};
+
+function renderResourceValue(item: LifestyleReport["resources"]["items"][number]): string {
+  if (!item.href) return `<span class="sr-value">${escapeHtml(item.value)}</span>`;
+  return `<a class="sr-resource-link" href="${escapeHtml(item.href)}"${
+    item.href.startsWith("http") ? ` target="_blank" rel="noopener noreferrer"` : ""
+  }>${escapeHtml(item.value)}</a>`;
 }
 
 /** HTML for the inner blocks of `.sr-doc`. Each top-level block is PDF-capturable. */
 export function buildReportBodyHtml(report: LifestyleReport): string {
-  const { labels, overall, patient, health, summary, advice, resources } = report;
+  const { labels, overall, summary, patient, health, circleGroups, resources } = report;
   const statusClass =
     overall.status === "green"
       ? "sr-cat-green"
@@ -34,7 +38,6 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
     [labels.age, patient.age != null ? String(patient.age) : "-"],
     [labels.gender, patient.gender || "-"],
     [labels.assessmentDate, patient.assessmentDateLabel],
-    [labels.assessmentId, patient.assessmentId],
     [labels.patientId, patient.patientCode],
   ];
   const patientRows: string[] = [];
@@ -77,28 +80,49 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
       ? `<div class="sr-empty">${escapeHtml(labels.healthEmpty)}</div>`
       : `<table class="sr-table">${healthRows}</table>`;
 
-  const resourceRows = resources.items
-    .map((item) => {
-      const valueHtml = item.href
-        ? `<a class="sr-resource-link" href="${escapeHtml(item.href)}"${
-            item.href.startsWith("http")
-              ? ` target="_blank" rel="noopener noreferrer"`
-              : ""
-          }>${escapeHtml(item.value)}</a>`
-        : `<span class="sr-value">${escapeHtml(item.value)}</span>`;
-      return `<tr>
-        <td style="width:34%;"><div class="sr-label">${escapeHtml(item.label)}</div></td>
-        <td>${valueHtml}</td>
-      </tr>`;
+  const circleGroupsHtml = circleGroups
+    .map((group) => {
+      const tone = CIRCLE_COLOR[group.color];
+      const itemsHtml =
+        group.items.length > 0
+          ? `<ol class="sr-advice-list">${group.items
+              .map(
+                (item) =>
+                  `<li><div class="sr-advice-title">${escapeHtml(item.title)}</div><p>${escapeHtml(item.advice)}</p></li>`,
+              )
+              .join("")}</ol>`
+          : "";
+      const ackClass =
+        group.healthyCount > 0 ? "sr-circle-ack sr-circle-ack-good" : "sr-circle-ack";
+      return `<div class="sr-block sr-circle-group sr-group-${tone}" data-pdf-block="true">
+  <table class="sr-circle-head"><tr>
+    <td><span class="sr-dot sr-dot-${tone}" role="img" aria-label="${escapeHtml(group.circleLabel)}"></span><span class="sr-circle-label">${escapeHtml(group.circleLabel)}</span></td>
+    <td class="sr-circle-score">${escapeHtml(labels.groupScoreLabel)}: ${group.score}/${group.maxScore}</td>
+  </tr></table>
+  <h3 class="sr-circle-advice-heading">${escapeHtml(group.adviceHeading)}</h3>
+  ${itemsHtml}
+  <div class="${ackClass}">${escapeHtml(group.acknowledgement)}</div>
+</div>`;
     })
+    .join("\n");
+
+  const yogaItem = resources.items.find((item) => item.key === "yogaSequence");
+  const contactItems = resources.items.filter((item) => item.key !== "yogaSequence");
+  const contactRows = contactItems
+    .map(
+      (item) => `<tr>
+        <td style="width:34%;"><div class="sr-label">${escapeHtml(item.label)}</div></td>
+        <td>${renderResourceValue(item)}</td>
+      </tr>`,
+    )
     .join("");
 
-  const resourcesHtml = `<table class="sr-table sr-resources">${resourceRows}</table>`;
-
-  const adviceHtml =
-    advice.length === 0
-      ? `<div class="sr-block sr-empty" data-pdf-block="true">${escapeHtml(labels.adviceEmpty)}</div>`
-      : advice.map(renderAdviceItem).join("");
+  const followUpHtml = yogaItem
+    ? `<div class="sr-followup">
+        <div class="sr-label">${escapeHtml(yogaItem.label)}</div>
+        ${renderResourceValue(yogaItem)}
+      </div>`
+    : `<div class="sr-empty">-</div>`;
 
   return `
 <div class="sr-block sr-header" data-pdf-block="true">
@@ -117,9 +141,9 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
   <h2>${escapeHtml(labels.patientInformation)}</h2>
   <table class="sr-table sr-info-grid">${patientRows.join("")}</table>
   <div class="sr-score-inline">
-    <span class="sr-score-inline-value">${overall.score}<small> / ${overall.maxScore}</small></span>
+    <span class="sr-score-inline-value">${overall.score}<small>/${overall.maxScore}</small></span>
     <span class="sr-score-inline-meta">${escapeHtml(labels.totalScore)} &nbsp;•&nbsp; ${overall.percentage}%</span>
-    <span class="sr-cat-badge ${statusClass}">${escapeHtml(labels.category)}: ${escapeHtml(overall.categoryLabel)}</span>
+    <span class="sr-cat-badge ${statusClass}">${escapeHtml(overall.categoryLabel)}</span>
   </div>
 </div>
 
@@ -132,41 +156,20 @@ export function buildReportBodyHtml(report: LifestyleReport): string {
 <div class="sr-block sr-section" data-pdf-block="true">
   <div class="sr-kicker">C</div>
   <h2>${escapeHtml(labels.summaryHeading)}</h2>
-  <p class="sr-summary-status"><strong>${escapeHtml(labels.statusLabel)}:</strong> ${escapeHtml(overall.categoryLabel)}</p>
   <p class="sr-assessment">${escapeHtml(overall.title)}</p>
   <p class="sr-explanation">${escapeHtml(summary.statusText)}</p>
-  <table class="sr-counts"><tr>
-    <td><div class="sr-label">${escapeHtml(labels.healthyHabitsCount)}</div><strong>${overall.healthyCount} / ${overall.maxScore}</strong></td>
-    <td><div class="sr-label">${escapeHtml(labels.improvementAreasCount)}</div><strong>${overall.improvementCount} / ${overall.maxScore}</strong></td>
-  </tr></table>
-  <div class="sr-advice-box sr-summary-box">
-    <p>${escapeHtml(summary.improvementSummary)}</p>
-  </div>
+  ${report.advice.length > 0 ? `<p class="sr-followup">${escapeHtml(report.adviceIntro)}</p>` : ""}
 </div>
+${circleGroupsHtml}
 
-<div class="sr-block sr-section-head" data-pdf-block="true">
-  <div class="sr-kicker">D</div>
-  <h2>${escapeHtml(labels.adviceHeading)}</h2>
-  ${advice.length > 0 ? `<p>${escapeHtml(report.adviceIntro)}</p>` : ""}
-</div>
-${adviceHtml}
-
-<div class="sr-block sr-section-head" data-pdf-block="true">
-  <div class="sr-kicker">E</div>
-  <h2>${escapeHtml(labels.positiveHeading)}</h2>
-  <p>${escapeHtml(report.positiveMessage)}</p>
-</div>
-
-<div class="sr-block sr-section-head" data-pdf-block="true">
-  <div class="sr-kicker">F</div>
-  <h2>${escapeHtml(labels.nextStepsHeading)}</h2>
-  <p>${escapeHtml(report.nextStepsMessage)}</p>
+<div class="sr-block sr-section" data-pdf-block="true">
+  <h2>${escapeHtml(labels.followUpHeading)}</h2>
+  ${followUpHtml}
 </div>
 
 <div class="sr-block sr-section" data-pdf-block="true">
-  <div class="sr-kicker">G</div>
-  <h2>${escapeHtml(labels.resourcesHeading)}</h2>
-  ${resourcesHtml}
+  <h2>${escapeHtml(resources.heading)}</h2>
+  <table class="sr-table sr-resources">${contactRows}</table>
 </div>
 
 <div class="sr-block sr-disclaimer" data-pdf-block="true">

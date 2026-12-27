@@ -49,9 +49,11 @@ export function calculateLifestyleScore(answers) {
     return score;
 }
 export function getLifestyleCategory(score) {
-    if (score <= 7)
+    // Sample-aligned bands out of 21: POOR below 50% (0-10), AVERAGE 50-75%
+    // (11-15), and GOOD above 75% (16-21).
+    if (score <= 10)
         return "POOR";
-    if (score <= 14)
+    if (score <= 15)
         return "AVERAGE";
     return "GOOD";
 }

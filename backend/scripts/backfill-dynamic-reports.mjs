@@ -5,8 +5,8 @@ import { buildLifestyleReportText } from "../src/report/report-text.js";
 import { storedPointsToAnswers } from "../src/report/lifestyle-report.js";
 
 const dryRun = process.argv.includes("--dry-run");
-const DYNAMIC_TITLE_EN = "*PERSONALIZED HEALTH & LIFESTYLE REPORT*";
-const DYNAMIC_TITLE_HI = "*व्यक्तिगत स्वास्थ्य और जीवनशैली रिपोर्ट*";
+const CURRENT_TITLE_EN = "*PERSONALIZED HEALTH & LIFESTYLE ASSESSMENT REPORT*";
+const CURRENT_TITLE_HI = "*व्यक्तिगत स्वास्थ्य और जीवनशैली मूल्यांकन रिपोर्ट*";
 
 if (!supabase) {
   console.error("Supabase is not configured in backend/.env");
@@ -32,15 +32,9 @@ const failures = [];
 
 for (const row of rows) {
   const existing = row.report_text || "";
-  const alreadyDynamic =
-    existing.startsWith(DYNAMIC_TITLE_EN) || existing.startsWith(DYNAMIC_TITLE_HI);
-  const hasHealthSection =
-    existing.includes("*B. Health Assessment*") ||
-    existing.includes("*B. स्वास्थ्य मूल्यांकन*");
-  const hasResourcesSection =
-    existing.includes("*G. Useful Links & Contact*") ||
-    existing.includes("*G. उपयोगी लिंक और संपर्क*");
-  if (alreadyDynamic && hasHealthSection && hasResourcesSection) continue;
+  const alreadyCurrent =
+    existing.startsWith(CURRENT_TITLE_EN) || existing.startsWith(CURRENT_TITLE_HI);
+  if (alreadyCurrent) continue;
 
   const answers = storedPointsToAnswers(
     Array.isArray(row.lifestyle_answers)

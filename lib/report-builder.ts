@@ -18,6 +18,8 @@ import {
   type LifestyleCategory,
   type LifestyleReport,
   type ReportAdviceItem,
+  type ReportCircleColor,
+  type ReportCircleGroup,
   type ReportHealth,
   type ReportHealthItem,
   type ReportLanguage,
@@ -26,6 +28,7 @@ import {
   type ReportResources,
   type ReportSummary,
   type ScaleStatus,
+  type YesNo,
 } from "./lifestyle-report";
 
 function tr(language: ReportLanguage, en: string, hi: string): string {
@@ -313,18 +316,6 @@ function buildHealth(
     }
   }
 
-  const heartRate = finiteNumber(health.heartRate);
-  if (heartRate !== null) {
-    const category = classifyPulse(heartRate);
-    items.push({
-      key: "heartRate",
-      label: copy.heartRate,
-      value: `${formatMetricNumber(heartRate)} BPM`,
-      category: copy[category.key],
-      tone: category.tone,
-    });
-  }
-
   const weight = finiteNumber(health.weightKg);
   if (weight !== null) {
     items.push({
@@ -353,6 +344,18 @@ function buildHealth(
       key: "bmi",
       label: copy.bmi,
       value: bmi.toFixed(2),
+      category: copy[category.key],
+      tone: category.tone,
+    });
+  }
+
+  const heartRate = finiteNumber(health.heartRate);
+  if (heartRate !== null) {
+    const category = classifyPulse(heartRate);
+    items.push({
+      key: "heartRate",
+      label: copy.heartRate,
+      value: `${formatMetricNumber(heartRate)} BPM`,
       category: copy[category.key],
       tone: category.tone,
     });
@@ -436,7 +439,7 @@ function buildOverall(
     status,
     title: tr(
       language,
-      `Your lifestyle score is ${score} out of ${MAX_LIFESTYLE_SCORE} (${percentage}%) — ${categoryLabel}`,
+      `Your lifestyle score is ${score}/${MAX_LIFESTYLE_SCORE} (${percentage}%) — ${categoryLabel}`,
       `आपका जीवनशैली स्कोर ${MAX_LIFESTYLE_SCORE} में से ${score} है (${percentage}%) — ${categoryLabel}`,
     ),
     explanation,
@@ -489,6 +492,100 @@ function buildAdvice(
   return items;
 }
 
+const CIRCLE_GROUPS: Array<{
+  key: ReportCircleGroup["key"];
+  color: ReportCircleColor;
+  start: number;
+  end: number;
+  circleLabelKey: "circleRed" | "circleGreen" | "circleYellow";
+  headingKey: "avoidHeading" | "consumeHeading" | "followHeading";
+}> = [
+  {
+    key: "avoid",
+    color: "red",
+    start: 0,
+    end: 7,
+    circleLabelKey: "circleRed",
+    headingKey: "avoidHeading",
+  },
+  {
+    key: "consume",
+    color: "green",
+    start: 7,
+    end: 14,
+    circleLabelKey: "circleGreen",
+    headingKey: "consumeHeading",
+  },
+  {
+    key: "follow",
+    color: "yellow",
+    start: 14,
+    end: 21,
+    circleLabelKey: "circleYellow",
+    headingKey: "followHeading",
+  },
+];
+
+/**
+ * Splits the 21 questions into the three 7-point colored-circle groups used by
+ * the sample assessment report: red = Avoid, green = Consume more of, yellow
+ * = Follow these healthy practices. Advice is included only for unhealthy
+ * answers in that group; healthy answers get a short acknowledgment.
+ */
+function buildCircleGroups(
+  answers: Array<YesNo | null>,
+  advice: ReportAdviceItem[],
+  language: ReportLanguage,
+  labels: ReportLabels,
+): ReportCircleGroup[] {
+  return CIRCLE_GROUPS.map((definition) => {
+    let answeredCount = 0;
+    let healthyCount = 0;
+    let unhealthyCount = 0;
+
+    for (let index = definition.start; index < definition.end; index += 1) {
+      const answer = answers[index];
+      if (answer === null || answer === undefined) continue;
+      answeredCount += 1;
+      if (isHealthyAnswer(index, answer)) healthyCount += 1;
+      else unhealthyCount += 1;
+    }
+
+    const groupSize = definition.end - definition.start;
+    const items = advice.filter(
+      (item) => item.index >= definition.start && item.index < definition.end,
+    );
+
+    let acknowledgement: string;
+    if (answeredCount === 0) {
+      acknowledgement = labels.groupNoResponses;
+    } else if (healthyCount > 0) {
+      acknowledgement =
+        language === "hi"
+          ? `आप अच्छा कर रहे हैं। इस समूह की ${groupSize} में से ${healthyCount} आदतें पहले से स्वस्थ हैं।`
+          : `You are doing good. ${healthyCount} of ${groupSize} habits in this group ${
+              healthyCount === 1 ? "is" : "are"
+            } already healthy.`;
+    } else {
+      acknowledgement = labels.groupNoHealthy;
+    }
+
+    return {
+      key: definition.key,
+      color: definition.color,
+      circleLabel: labels[definition.circleLabelKey],
+      adviceHeading: labels[definition.headingKey],
+      score: healthyCount,
+      maxScore: 7,
+      answeredCount,
+      healthyCount,
+      unhealthyCount,
+      items,
+      acknowledgement,
+    };
+  });
+}
+
 export function buildLifestyleReport(input: BuildLifestyleReportInput): LifestyleReport {
   const { answers, language, patient, health } = input;
   const labels = REPORT_LABELS[language];
@@ -506,6 +603,7 @@ export function buildLifestyleReport(input: BuildLifestyleReportInput): Lifestyl
   const score = calculateLifestyleScore(normalized);
   const overall = buildOverall(score, healthyCount, improvementCount, language, labels);
   const advice = buildAdvice(normalized, language, overall.category);
+  const circleGroups = buildCircleGroups(normalized, advice, language, labels);
 
   const improvementSummary =
     improvementCount === 0
@@ -563,6 +661,7 @@ export function buildLifestyleReport(input: BuildLifestyleReportInput): Lifestyl
     health: buildHealth(health, language),
     overall,
     summary,
+    circleGroups,
     advice,
     adviceIntro,
     positiveMessage,

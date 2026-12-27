@@ -28,6 +28,16 @@ export type ReportLabels = {
   positiveEmpty: string;
   nextStepsHeading: string;
   nextStepsAllHealthy: string;
+  circleRed: string;
+  circleGreen: string;
+  circleYellow: string;
+  avoidHeading: string;
+  consumeHeading: string;
+  followHeading: string;
+  groupScoreLabel: string;
+  groupNoResponses: string;
+  groupNoHealthy: string;
+  followUpHeading: string;
   resourcesHeading: string;
   disclaimerHeading: string;
   disclaimer: string;
@@ -38,7 +48,7 @@ export type ReportLabels = {
 };
 
 const EN: ReportLabels = {
-  reportTitle: "Personalized Health & Lifestyle Report",
+  reportTitle: "PERSONALIZED HEALTH & LIFESTYLE ASSESSMENT REPORT",
   reportSubtitle: "21-Point Lifestyle Assessment",
   patientInformation: "Patient Information",
   patientName: "Patient Name",
@@ -50,13 +60,13 @@ const EN: ReportLabels = {
   totalScore: "Overall Score",
   category: "Category",
   scoreOutOf: "out of 21",
-  scalePoor: "POOR (0-7)",
-  scaleAverage: "AVERAGE (8-14)",
-  scaleGood: "GOOD (15-21)",
+  scalePoor: "POOR (0-10)",
+  scaleAverage: "AVERAGE (11-15)",
+  scaleGood: "GOOD (16-21)",
   healthyHabitsCount: "Healthy habits followed",
   improvementAreasCount: "Areas needing improvement",
-  healthHeading: "Health Assessment",
-  healthEmpty: "No health measurements or medical history were recorded in this assessment.",
+  healthHeading: "Vitals",
+  healthEmpty: "No vitals or health details were recorded in this assessment.",
   summaryHeading: "Lifestyle Assessment Summary",
   statusLabel: "Wellness status",
   adviceHeading: "Basic Health Advice",
@@ -66,7 +76,17 @@ const EN: ReportLabels = {
   nextStepsHeading: "Next Steps",
   nextStepsAllHealthy:
     "You are doing good. Keep up your healthy routine and repeat this assessment after 30 days.",
-  resourcesHeading: "Useful Links & Contact",
+  circleRed: "Red circle",
+  circleGreen: "Green circle",
+  circleYellow: "Yellow circle",
+  avoidHeading: "Avoid",
+  consumeHeading: "Consume more of",
+  followHeading: "Follow these healthy practices",
+  groupScoreLabel: "Score",
+  groupNoResponses: "No responses were recorded for this group.",
+  groupNoHealthy: "No healthy habits recorded in this group yet.",
+  followUpHeading: "Follow-up",
+  resourcesHeading: "Appointment & Contact Details",
   disclaimerHeading: "Important Note & Disclaimer",
   disclaimer:
     "This report is a lifestyle assessment prepared for education and self-reflection. It is not a medical diagnosis, and it does not replace advice from a qualified healthcare professional. If you have a health condition, are pregnant, take medicines, or have persistent symptoms, consult a qualified healthcare professional before changing your diet, exercise or lifestyle routine.",
@@ -77,7 +97,7 @@ const EN: ReportLabels = {
 };
 
 const HI: ReportLabels = {
-  reportTitle: "व्यक्तिगत स्वास्थ्य और जीवनशैली रिपोर्ट",
+  reportTitle: "व्यक्तिगत स्वास्थ्य और जीवनशैली मूल्यांकन रिपोर्ट",
   reportSubtitle: "21-अंकीय जीवनशैली मूल्यांकन",
   patientInformation: "रोगी की जानकारी",
   patientName: "रोगी का नाम",
@@ -89,13 +109,13 @@ const HI: ReportLabels = {
   totalScore: "कुल स्कोर",
   category: "श्रेणी",
   scoreOutOf: "21 में से",
-  scalePoor: "POOR (0-7)",
-  scaleAverage: "AVERAGE (8-14)",
-  scaleGood: "GOOD (15-21)",
+  scalePoor: "POOR (0-10)",
+  scaleAverage: "AVERAGE (11-15)",
+  scaleGood: "GOOD (16-21)",
   healthyHabitsCount: "स्वस्थ आदतें अपनाई गईं",
   improvementAreasCount: "सुधार की ज़रूरत वाले क्षेत्र",
-  healthHeading: "स्वास्थ्य मूल्यांकन",
-  healthEmpty: "इस मूल्यांकन में कोई स्वास्थ्य माप या चिकित्सा इतिहास दर्ज नहीं किया गया।",
+  healthHeading: "मुख्य स्वास्थ्य माप",
+  healthEmpty: "इस मूल्यांकन में कोई मुख्य स्वास्थ्य माप या स्वास्थ्य विवरण दर्ज नहीं किया गया।",
   summaryHeading: "जीवनशैली मूल्यांकन सारांश",
   statusLabel: "स्वास्थ्य स्थिति",
   adviceHeading: "बुनियादी स्वास्थ्य सलाह",
@@ -105,7 +125,17 @@ const HI: ReportLabels = {
   nextStepsHeading: "आगे के कदम",
   nextStepsAllHealthy:
     "आप अच्छा कर रहे हैं। अपनी स्वस्थ दिनचर्या जारी रखें और 30 दिन बाद यह मूल्यांकन दोबारा करें।",
-  resourcesHeading: "उपयोगी लिंक और संपर्क",
+  circleRed: "लाल वृत्त",
+  circleGreen: "हरा वृत्त",
+  circleYellow: "पीला वृत्त",
+  avoidHeading: "परहेज़ करें",
+  consumeHeading: "अधिक सेवन करें",
+  followHeading: "इन स्वस्थ आदतों का पालन करें",
+  groupScoreLabel: "स्कोर",
+  groupNoResponses: "इस समूह के लिए कोई उत्तर दर्ज नहीं किया गया।",
+  groupNoHealthy: "इस समूह में अभी कोई स्वस्थ आदत दर्ज नहीं हुई है।",
+  followUpHeading: "फॉलो-अप",
+  resourcesHeading: "अपॉइंटमेंट और संपर्क विवरण",
   disclaimerHeading: "महत्वपूर्ण सूचना और अस्वीकरण",
   disclaimer:
     "यह रिपोर्ट शिक्षा और आत्म-चिंतन के लिए तैयार किया गया जीवनशैली मूल्यांकन है। यह चिकित्सा निदान नहीं है और किसी योग्य स्वास्थ्य पेशेवर की सलाह का विकल्प नहीं है। यदि आपको कोई स्वास्थ्य समस्या है, आप गर्भवती हैं, दवाइयाँ लेते हैं या लगातार लक्षण हैं, तो अपने आहार, व्यायाम या जीवनशैली में बदलाव से पहले योग्य स्वास्थ्य पेशेवर से परामर्श करें।",
